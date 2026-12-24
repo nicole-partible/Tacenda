@@ -16,7 +16,7 @@ Everything is in `index.html`. Open it in a browser, or host the folder on any s
 | Put the letter away | The small "Put in an envelope" button |
 | Open the box while a letter is in progress | Esc |
 
-A wide window fits 78 letters on a line and 60 lines on a sheet; a phone fits fewer. When a sheet is full, a new one rolls in. A letter can be up to 30,000 characters long.
+A laptop-sized window fits 90 letters on a line and 70 lines on a sheet. Larger windows fit more, and a phone fits fewer. When a sheet is full, a new one rolls in. A letter can be up to 30,000 characters long.
 
 ## Where letters are kept
 
