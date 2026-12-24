@@ -556,11 +556,11 @@ let W = 1, H = 1, PX = .01, LOW = 4, far = 14, topY = 2, lift = 2, baseY = -2, d
 function resize() {
   W = stage.clientWidth || 1; H = stage.clientHeight || 1; const a = W / H, tan = Math.tan(cam.fov * Math.PI / 360);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H, false);
-  const vw = Math.max(SW / lerp(.93, .84, clamp((W - 420) / 500, 0, 1)), SW * a / 1.5), vh = vw / a, dist = far = vh / 2 / tan, to = V(0, Math.max(4, vh * .457 + .8), -1.75);
+  const vw = Math.max(SW / lerp(.93, .76, clamp((W - 420) / 500, 0, 1)), SW * a / 1.36), vh = vw / a, dist = far = vh / 2 / tan, to = V(0, Math.max(4, vh * .457 + .8), -1.75);
   cam.aspect = a; cam.position.copy(to).addScaledVector(DIR, -dist); cam.lookAt(to); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   PX = vh / H; topY = vh * .465 - RR; lift = vh * .3 + 1; rig.position.copy(to); top.position.y = topY;
   // the machine shows just enough to be seen, or up to the end of the sheet on a tall phone
-  const sc2 = vw / 8.1 * lerp(1, .82, clamp((W - 420) / 500, 0, 1)), show = clamp(topY - (SH - D0) + vh / 2 + .15, vh * .17, 2.9 * sc2), deck = DECK * Math.sin(LEAN2) * sc2 / PX, onDeck = deck > 40;
+  const sc2 = lerp(vw / 8.1, Math.max(.82, vw / 12.2), clamp((W - 420) / 500, 0, 1)), show = clamp(topY - (SH - D0) + vh / 2 + .15, vh * .16, 2.9 * sc2), deck = DECK * Math.sin(LEAN2) * sc2 / PX, onDeck = deck > 35;
   base.scale.setScalar(sc2); baseY = (show - vh / 2) * (dist - .55) / dist; dip = show + 1.2; cast.scale.set(vw * 1.2, .34, 1); setGone(gone.top, gone.base);
   stage.dataset.deck = onDeck ? 'on' : 'off'; stage.style.setProperty('--deck', Math.round(show / PX - (onDeck ? deck / 2 + 16 : -12)) + 'px');
   LOW = topY + vh / 2 - show - (onDeck ? .32 : 52 * PX + .1);
