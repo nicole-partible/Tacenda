@@ -1,6 +1,6 @@
-# Unsaid letters
+# Tacenda
 
-One clean sheet of paper in an old navy blue and brass typewriter, in 3D, filling the screen, with a glimpse of the keys along the bottom. Type a letter, fold it, slide it into an envelope, write who it is for, and drop it into the unsaid box, where it stays unsent.
+Unsaid letters, written on a typewriter. One clean sheet of paper in an old navy blue and brass typewriter, in 3D, filling the screen, with a glimpse of the keys along the bottom. Type a letter, fold it, slide it into an envelope, write who it is for, and drop it into the unsaid box, where it stays unsent.
 
 ## Run it
 
@@ -21,3 +21,22 @@ A laptop-sized window fits 90 letters on a line and 70 lines on a sheet. Larger 
 ## Where letters are kept
 
 Letters and the current draft are saved in your browser's local storage. They are never uploaded, and clearing the browser's data deletes them.
+
+## Branches
+
+| Branch | What it is for |
+| --- | --- |
+| `main` | The finished version. It should always open and work |
+| `feature/<name>` | One change at a time, started from `main` and merged back when it is done |
+
+```
+git switch main
+git pull
+git switch -c feature/my-change
+```
+
+Commit on that branch, push it with `git push -u origin feature/my-change`, then open a pull request into `main`.
+
+## License
+
+MIT. See `LICENSE`.
