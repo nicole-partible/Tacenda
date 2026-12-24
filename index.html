@@ -7,18 +7,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Special+Elite&family=Courier+Prime&display=swap">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js">
 <style>
-:root{color-scheme:dark;--wall:#241a13;--ink:#f8e9cc;--navy:#14224a;--paper:#fbf1de;--line:#f8e9cc59;--type:"Special Elite","Courier Prime","Courier New",monospace}
+:root{color-scheme:dark;--wall:#241a13;--ink:#f8e9cc;--navy:#14224a;--paper:#fbf1de;--line:#f8e9cc59;--brass:#d2a65a;--type:"Special Elite","Courier Prime","Courier New",monospace}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--wall);color:var(--ink);font:500 16px/1.4 Jost,"Century Gothic",Futura,sans-serif;overflow:hidden}
 #stage{position:fixed;inset:0;overflow:hidden}
 #stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 62%,#120a0680 118%)}
-#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;opacity:0;transition:opacity .6s}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0;opacity:0;transition:opacity .6s,filter .9s ease-out,transform .9s ease-out}
 #gl.on{opacity:1}
+#stage[data-s=door] #gl{filter:blur(13px) brightness(.94) saturate(1.25);transform:scale(1.06)}
+#stage[data-s=door] #ta{display:none}
 h1,#live{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 header{position:absolute;z-index:1;top:14px;right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:12px}
-#stage:is([data-s=write],[data-s=load],[data-s=busy]) header{display:none}
+#stage:is([data-s=write],[data-s=load],[data-s=busy],[data-s=door]) header{display:none}
 button{position:relative;font:500 14px/1 Jost,"Century Gothic",sans-serif;color:var(--ink);background:#1d140ecc;border:1px solid var(--line);border-radius:6px;height:32px;padding:0 13px;cursor:pointer;white-space:nowrap}
 button::after{content:"";position:absolute;inset:-7px -5px}
 button:hover{border-color:var(--ink)}
@@ -41,7 +46,32 @@ button:disabled{opacity:.4;cursor:default}
 #bar p,#bar label{margin:0;flex:1 1 100%;text-align:center;text-wrap:balance;text-shadow:0 1px 6px #120a06}
 #bar .s-write p{flex:1 1 auto;text-align:left;font-size:15px}
 #bar small{font-size:14px;font-weight:400}
-#to{font:17px/1 var(--type);height:34px;padding:3px 12px 0;border:1px solid var(--paper);border-radius:6px;background:var(--paper);color:var(--navy);width:220px;flex:0 1 220px}
+#to,#card input{font:17px/1 var(--type);height:34px;padding:3px 12px 0;border:1px solid var(--paper);border-radius:6px;background:var(--paper);color:var(--navy);width:220px;flex:0 1 220px}
+input:-webkit-autofill{-webkit-box-shadow:0 0 0 50px var(--paper) inset;-webkit-text-fill-color:var(--navy);caret-color:var(--navy)}
+#door{position:absolute;inset:0;z-index:2;display:grid;overflow-y:auto;padding:20px 16px;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+#stage[data-s=door] #door[data-mode]{opacity:1;visibility:visible;transition:opacity .5s}
+#card{position:relative;margin:auto;width:min(384px,100%);padding:36px 34px 30px;display:grid;gap:18px;border-radius:12px;background:linear-gradient(#1b2c61,var(--navy) 60%);box-shadow:0 26px 70px #120a06b3}
+#card::before{content:"";position:absolute;inset:9px;border:1px solid #d2a65a80;border-radius:6px;pointer-events:none}
+#card p{margin:0}
+#card #cName{font:30px/1.1 var(--type);margin-bottom:-8px}
+#cSay{font-weight:400;text-wrap:pretty;overflow-wrap:break-word}
+#card .f{position:relative;display:grid;gap:7px}
+#card input{width:100%;height:44px;padding-top:5px}
+#fPass input{padding-right:70px}
+#card input[aria-invalid=true]{outline:2px solid #ff9d80;outline-offset:2px}
+#peek{position:absolute;right:5px;top:35px;height:34px;padding:0 11px;border:0;background:none;color:var(--navy)}
+#peek:focus-visible{outline-color:var(--navy);outline-offset:-3px}
+input::-ms-reveal{display:none}
+#cHelp,#cNote{font-size:14px;font-weight:400}
+#cErr{color:#ffc3b0}#cErr:empty{display:none}
+#cGo{height:44px;font-size:16px;background:var(--brass);border-color:var(--brass)}
+@media(hover:hover){#cGo:hover{background:#e6c07a;border-color:#e6c07a}}
+#cGo:disabled{opacity:1;background:#d2a65a99;border-color:transparent}
+#cFoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 20px;font-weight:400}
+.link{height:auto;padding:0;border:0;background:none;font:inherit;font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.link:hover{text-decoration-thickness:2px}
+@media(max-width:559px){#outBtn{display:none}}
+@media(max-width:420px){#card{padding:32px 26px 26px}}
 #ta{position:absolute;left:50%;top:40%;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;font-size:16px;pointer-events:none}
 #wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:19px;padding:24px;pointer-events:none}
 dialog{border:0;padding:0;margin:auto;background:none;color:var(--ink);width:min(1180px,100vw);max-width:none;max-height:100%;height:100%}
@@ -54,7 +84,7 @@ body:has(dialog[open]) :is(header,#bar){visibility:hidden}
 #rbar{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:12px 16px max(16px,env(safe-area-inset-bottom,0px))}
 #rbar p{flex:1 1 100%;margin:0;text-align:center}
 #acts,#ask{display:contents}
-@media(prefers-reduced-motion:reduce){#gl{transition:none}}
+@media(prefers-reduced-motion:reduce){#gl,#door,#stage[data-s=door] #door[data-mode]{transition:none}}
 </style>
 </head>
 <body>
@@ -64,13 +94,14 @@ body:has(dialog[open]) :is(header,#bar){visibility:hidden}
   <textarea id="ta" aria-label="Your letter. Type here and it prints on the typewriter." autocapitalize="sentences" autocomplete="off" spellcheck="false" tabindex="0"></textarea>
   <h1>Unsaid letters</h1>
   <header>
+    <button class="out">Log out</button>
     <button id="snd" aria-pressed="true" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
   </header>
   <section id="bar" aria-label="What to do next">
     <div class="s-write">
       <p id="hint"></p>
       <button id="fold" class="go" hidden>Put in an envelope</button>
-      <button id="boxBtn" hidden>Open the unsaid box</button>
+      <button id="outBtn" class="out" hidden>Log out</button><button id="boxBtn" hidden>Open the unsaid box</button>
     </div>
     <div class="s-insert">
       <p>Drag the letter down into the envelope.</p>
@@ -78,8 +109,9 @@ body:has(dialog[open]) :is(header,#bar){visibility:hidden}
     </div>
     <form class="s-address" id="addr">
       <label for="to">Who is it for?</label>
+      <p id="toErr" role="alert" hidden></p>
       <input id="to" maxlength="40" autocomplete="off" spellcheck="false">
-      <button class="go">Put in the box</button>
+      <button id="seal" class="go">Put in the box</button>
       <button type="button" class="back">Keep writing</button>
     </form>
     <div class="s-kept">
@@ -92,6 +124,18 @@ body:has(dialog[open]) :is(header,#bar){visibility:hidden}
       <button id="leave">Back to the typewriter</button>
     </div>
   </section>
+  <div id="door">
+    <form id="card" method="post" novalidate aria-labelledby="cName" aria-describedby="cSay">
+      <p id="cName">Unsaid letters</p>
+      <p id="cSay"></p>
+      <div class="f" id="fEmail"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="cErr"></div>
+      <div class="f" id="fPass"><label for="pass">Password</label><input id="pass" name="password" type="password" autocomplete="current-password" aria-describedby="cHelp cErr"><button type="button" id="peek" aria-label="Show password">Show</button><small id="cHelp">At least 8 characters</small></div>
+      <p id="cErr" role="alert"></p>
+      <button id="cGo" class="go"></button>
+      <div id="cFoot"><p id="cAlt"><span id="cAsk"></span> <button type="button" id="cTo" class="link"></button></p><button type="button" id="cForgot" class="link">Forgot password?</button></div>
+      <small id="cNote" hidden>Practice mode. Accounts made here stay on this computer and are gone once the emulators stop.</small>
+    </form>
+  </div>
   <div id="live" aria-live="polite"></div>
 </main>
 <dialog id="reader" aria-labelledby="rTitle">
@@ -103,6 +147,7 @@ body:has(dialog[open]) :is(header,#bar){visibility:hidden}
   </div>
 </dialog>
 
+<script src="firebase-config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 {
@@ -156,19 +201,50 @@ function layout(text) {
 }
 const longDate = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
-/* ------------------------------------------------------------------ store
-   Letters are kept in this browser. */
+/* ------------------------------------------------------------------ account
+   People log in with Firebase. Their letters, and the sheets still in the
+   typewriter, are kept in its database under their own id, and firestore.rules
+   turns away everyone else who logs in. Every save waits for the database to
+   answer, so a letter is only called kept once it is. */
+const conf = typeof firebaseConfig === 'object' && firebaseConfig || {}, HERE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const PRACTICE = /^demo-/.test(conf.projectId || ''); // Firebase's emulators on this computer, see README
+let A, D, auth, db, me = null; // Firebase's log-in and database parts, and who is logged in
+const lib = n => import(document.querySelector(`link[href$="firebase-${n}.js"]`).href);
+async function connect() {
+  const [app, a, d] = await Promise.all(['app', 'auth', 'firestore-lite'].map(lib)), it = app.initializeApp(conf); A = a; D = d;
+  auth = A.initializeAuth(it, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence, A.inMemoryPersistence] }); db = D.getFirestore(it);
+  if (PRACTICE) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); D.connectFirestoreEmulator(db, '127.0.0.1', 8088); }
+}
+const within = (p, s = 15) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'timeout' }), s * 1000))]);
+const noLine = e => !navigator.onLine || /network|unavailable|timeout/.test(e?.code);
+const newId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const place = (kind, id) => D.doc(db, 'users', me.uid, kind, id);
+
+/* what this browser remembers by itself */
 const LS = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  drop(k) { try { localStorage.removeItem(k); } catch {} }
 };
 const store = {
-  letters: LS.get('unsaid-letters', []), listeners: [],
-  get list() { return this.letters.filter(l => l && typeof l.text === 'string').sort((a, b) => b.at - a.at); },
-  changed() { this.listeners.forEach(f => f()); },
-  save() { return LS.set('unsaid-letters', this.letters); },
-  add(l) { this.letters.push(l); const kept = this.save(); this.changed(); return kept; },
-  remove(id) { this.letters = this.letters.filter(l => l.id !== id); this.save(); this.changed(); }
+  letters: [], drafts: [], listeners: [], turn: 0, // turn: an answer that was overtaken by a newer change is thrown away
+  get list() { return this.letters.filter(l => typeof l.text === 'string').sort((a, b) => b.at - a.at); },
+  changed() { this.turn++; this.listeners.forEach(f => f()); },
+  async load(...kinds) {
+    const turn = ++this.turn, got = await Promise.all(kinds.map(async k => (await within(D.getDocs(D.collection(db, 'users', me.uid, k)))).docs.map(d => ({ ...d.data(), id: d.id }))));
+    if (turn === this.turn) { kinds.forEach((k, i) => { this[k] = got[i]; }); this.changed(); }
+  },
+  async add(l) { // the letter goes in and its sheet comes out in one step. Sending the same letter twice does no harm
+    const sheet = l.id; this.turn++;
+    await within(D.runTransaction(db, async t => {
+      const was = await t.get(place('letters', sheet)); l.id = was.exists() && was.data().text !== l.text ? newId() : sheet;
+      t.set(place('letters', l.id), { to: l.to, text: l.text, at: l.at }); t.delete(place('drafts', sheet));
+    }));
+    this.letters = this.letters.filter(x => x.id !== l.id).concat(l); this.changed();
+  },
+  async remove(id) { this.turn++; await within(D.deleteDoc(place('letters', id))); this.letters = this.letters.filter(l => l.id !== id); this.changed(); },
+  keep: (id, d) => within(D.setDoc(place('drafts', id), { text: d.text, dateLine: d.dateLine, startedAt: d.startedAt, savedAt: d.savedAt })),
+  drop: id => within(D.deleteDoc(place('drafts', id)))
 };
 
 /* ------------------------------------------------------------------ sound */
@@ -201,7 +277,7 @@ const snd = {
     o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + .02);
   },
   play(n) {
-    if (!this.wake()) return;
+    if (navigator.userActivation?.hasBeenActive === false || !this.wake()) return; // browsers stay silent until the first click or key
     const r = .92 + Math.random() * .16;
     if (n === 'key') { this.hiss(0, .05, 'bandpass', 2300 * r, 1500, 1.1, .55); this.hiss(0, .014, 'highpass', 5200, 5200, .7, .35); this.tone(0, .07, 190 * r, 80, .34); this.hiss(.055, .03, 'bandpass', 3400 * r, 3000, 2, .1); }
     if (n === 'space') { this.hiss(0, .06, 'bandpass', 900 * r, 600, 1, .4); this.tone(0, .09, 130 * r, 60, .4); }
@@ -568,10 +644,10 @@ function resize() {
   // where the box stands on the desk so that it fills the same view
   const ray = V(0, -.5, .5).unproject(cam).sub(cam.position).normalize(), t = -cam.position.y / ray.y, bh = 2 * t * ray.dot(DIR) * tan, sc = Math.min(bh * .092, bh * a * .165);
   pose = { z: cam.position.z + ray.z * t - BD / 2 * sc, s: sc, home: bh * a / 2 + 6 * sc };
-  box.scale.setScalar(sc); box.position.z = pose.z; if (S === 'write' || S === 'load') box.position.x = pose.home;
+  box.scale.setScalar(sc); box.position.z = pose.z; if (S === 'write' || S === 'load' || S === 'door') box.position.x = pose.home;
   const g = GRIDS[W < 560 ? 0 : W < 900 ? 1 : W < 1500 ? 2 : 3];
   if (g !== grid) { setGrid(g); ghosts = {}; rows = layout(text); page = cur().p; shown = [[null]]; ink(); }
-  if (S === 'write' && !swapping) aim(!M.hold);
+  if (S === 'door') aim(true); else if (S === 'write' && !swapping) aim(!M.hold);
   wake();
 }
 scene.background = new T.Color('#241a13');
@@ -582,8 +658,26 @@ const setStage = s => { S = s; stage.dataset.s = s; wake(); };
 const cur = () => { const r = rows.length - 1; return { p: Math.floor(r / ROWS), r: r % ROWS, c: Math.min(rows[r].length, COLS) }; };
 const pageRows = p => rows.slice(p * ROWS, (p + 1) * ROWS);
 const empty = () => !text.trim() || text.trim() === dateLine.trim();
-let saveT = 0;
-const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => LS.set('unsaid-draft', { text, dateLine, startedAt }), 250); };
+
+/* The sheet in the typewriter goes to the account at every pause, and at least
+   every ten seconds. Until the account has it, this browser holds a copy, so
+   nothing typed is lost if the page closes or the connection drops. */
+let sheetId = newId(), inAccount = false, unsent = false, stranded = false, sending = null, keepT = 0, sendT = 0, due = 0;
+const UNSENT = () => 'unsaid-unsent-' + me.uid;
+const sheetNow = () => ({ id: sheetId, text, dateLine, startedAt, savedAt: Date.now() });
+function keepHere() { clearTimeout(keepT); if (me && unsent) empty() ? LS.drop(UNSENT()) : LS.set(UNSENT(), sheetNow()); }
+function saveDraft() {
+  if (!unsent) due = Date.now() + 10000; unsent = true; clearTimeout(keepT); keepT = setTimeout(keepHere, 250);
+  clearTimeout(sendT); sendT = setTimeout(sendDraft, clamp(due - Date.now(), 0, 1500));
+}
+async function sendDraft() { // true once the account has everything typed so far
+  while (sending) await sending; clearTimeout(sendT); if (!me || !unsent || sealing) return !unsent;
+  const none = empty(); unsent = false; sending = (none ? inAccount ? store.drop(sheetId) : Promise.resolve() : store.keep(sheetId, sheetNow())).then(() => true, () => false);
+  const ok = await sending; sending = null;
+  if (ok) { inAccount = !none; if (!unsent) { clearTimeout(keepT); LS.drop(UNSENT()); } } else { unsent = true; keepHere(); clearTimeout(sendT); sendT = setTimeout(sendDraft, 8000); }
+  if (stranded === ok) { stranded = !ok; count(); }
+  return ok;
+}
 
 const strip = canvas(PW, 8), stripX = strip.getContext('2d'), stripT = new T.Texture(strip), spot = new T.Vector2();
 function send(i) { // hand the graphics card one line, not the whole sheet
@@ -628,7 +722,7 @@ function type(ch, quiet) {
     if (gone !== '\n' && gone !== ' ') (ghosts[was.p] ||= []).push({ ch: gone, r: was.r, c: was.c - 1 });
     rows = layout(text); if (!quiet) snd.play('dud'); ink(); aim();
   } else {
-    if (text.length >= MAXCHARS) { snd.play('dud'); hint(FULL); return; }
+    if (text.length + ch.length > MAXCHARS) { snd.play('dud'); hint(FULL); return; }
     text += ch; rows = layout(text); const now = cur();
     if (ch !== '\n') press(ch); if (ch !== '\n' && ch !== ' ') M.strike = 0;
     if (!quiet) { snd.play(ch === '\n' ? 'return' : ch === ' ' ? 'space' : 'key'); if (rows.length > before && ch !== '\n') snd.play('return'); else if (now.c === COLS - 6 && ch !== '\n') snd.play('bell'); }
@@ -641,23 +735,40 @@ const FULL = 'This letter is full. Put it in an envelope and start another.';
 function autoType(s, gap) { queue.push(...chars(s)); clearTimeout(qTimer); const go = () => { if (!queue.length) return; type(queue.shift(), !document.hasFocus() || !snd.ac); qTimer = setTimeout(go, gap); }; RM ? flush() : go(); }
 function flush() { // put down everything still waiting to be typed, at once
   clearTimeout(qTimer); if (!queue.length) return; const all = queue; queue = []; if (S !== 'write') return;
-  const s = all.splice(0, Math.max(0, MAXCHARS - text.length)).join(''); text += s; rows = layout(text); ink(); aim(); status(); saveDraft(); if (all.length) hint(FULL);
+  let n = 0, room = MAXCHARS - text.length; while (n < all.length && (room -= all[n].length) >= 0) n++;
+  text += all.splice(0, n).join(''); rows = layout(text); ink(); aim(); status(); saveDraft(); if (all.length) hint(FULL);
 }
 const userType = ch => { snd.wake(); flush(); type(ch); };
 
 let hintLock = 0;
 function hint(t, ms = 5000) { $('hint').textContent = t; hintLock = Date.now() + ms; clearTimeout(hint.t); hint.t = setTimeout(status, ms + 30); }
-function status() { // one small button at most: the envelope once there is a letter, the box while the sheet is empty
-  $('fold').hidden = empty(); $('boxBtn').hidden = !empty() || !store.list.length;
+function status() { // the envelope once there is a letter, the box and the way out while the sheet is empty
+  $('fold').hidden = empty(); $('boxBtn').hidden = $('outBtn').hidden = !empty();
   if (Date.now() < hintLock) return;
-  $('hint').textContent = !empty() ? '' : TOUCH ? (document.activeElement === ta ? '' : 'Tap the paper to type') : document.hasFocus() ? '' : 'Click the paper, then type';
+  $('hint').textContent = !empty() ? !stranded ? '' : navigator.onLine ? 'Not saved yet, still trying.' : 'No connection. Not saved yet.' : TOUCH ? (document.activeElement === ta ? '' : 'Tap the paper to type') : document.hasFocus() ? '' : 'Click the paper, then type';
 }
 /* roll the paper back to reread the page, forward again to carry on */
 function roll(d) { if (S !== 'write' || swapping || M.hold) return; M.look = clamp(M.look + d, 0, drawn()); M.tfeed = D0 + drawn() - M.look; wake(); }
 const focusTa = () => { if (!TOUCH && S === 'write') ta.focus({ preventScroll: true }); };
 
-function newLetter() {
-  text = ''; rows = [[]]; ghosts = {}; queue = []; page = 0; shown = [[null]]; startedAt = Date.now(); dateLine = longDate(startedAt); swapping = false; ink(); aim();
+function setText(d) { // d: an unfinished letter from the account, or nothing for a clean sheet
+  clearTimeout(qTimer); clearTimeout(sendT); clearTimeout(keepT); queue = []; ghosts = {}; inAccount = !!d; unsent = stranded = false;
+  sheetId = d ? d.id : newId(); text = d ? d.text : ''; startedAt = d && d.startedAt || Date.now(); dateLine = d ? d.dateLine || '' : longDate(startedAt); rows = layout(text);
+}
+function newLetter() { setText(); page = 0; shown = [[null]]; swapping = false; ink(); aim(); }
+async function showSheet(d) { // out with the sheet that is in, and in with this one
+  setText(d); page = cur().p; aim(); status(); await swapTo(page);
+  if (!text) { await wait(.5); if (!text && S === 'write') autoType(dateLine + '\n\n', 62); }
+}
+/* the newest unfinished letter in the account that has not been put in the box since */
+const unfinished = () => store.drafts.filter(d => typeof d.text === 'string' && d.text.trim() && !store.letters.some(l => l.id === d.id && l.text === d.text)).sort((a, b) => b.savedAt - a.savedAt)[0];
+let looked = 0;
+async function catchUp() { // back at this page: the letter may have been carried on, or put away, on another device
+  const idle = () => me && S === 'write' && !unsent && !sending && !swapping && !M.hold && !queue.length;
+  if (!idle() || Date.now() - looked < 15000) return; const was = text; looked = Date.now(); let d, away = false;
+  try { await store.load('drafts'); d = store.drafts.find(d => d.id === sheetId); if (!d && !empty()) away = (await within(D.getDoc(place('letters', sheetId)))).data()?.text === was; } catch { return; }
+  if (!idle() || text !== was) return; const next = d || (empty() ? unfinished() : null);
+  if (next && next.text !== text) showSheet(next); else if (away) showSheet();
 }
 /* ------------------------------------------------------------------ envelope */
 const raise = up => { snd.play('slide'); const { top: a, base: b } = gone, to = up ? 1 : 0; return tween(.5, t => setGone(lerp(a, to, t), lerp(b, to, t)), up ? inn : out); };
@@ -680,7 +791,7 @@ async function insert() {
   snd.play('paper'); await tween(.6, setFlap); letter.visible = false;
   seal.visible = true; seal.scale.setScalar(1.9); await tween(.22, t => seal.scale.setScalar(lerp(1.9, 1, t)), inn); snd.play('stamp');
   await tween(.16, t => { env.position.y = ENVY - Math.sin(t * Math.PI) * .12; }); await wait(.3);
-  $('to').value = ''; paintFront(); snd.play('paper');
+  $('to').value = ''; $('toErr').hidden = true; paintFront(); snd.play('paper');
   await tween(.8, t => { env.rotation.y = Math.PI * t; env.position.y = lerp(ENVY, .4, t); });
   setStage('address'); $('to').focus({ preventScroll: true });
 }
@@ -695,10 +806,14 @@ const boxStage = () => { snd.play('slide'); return move(box.position, { x: 0 }, 
 const setLid = to => { if (to === 0) setTimeout(() => snd.play('lid'), RM ? 0 : 380); else snd.play('lid'); return move(lid.rotation, { x: to }, .5, to === 0 ? inn : io); };
 
 let filed = null; // the letter that went into the box last
+let sealing = false;
+const lockAddr = on => { sealing = on; $('addr').querySelectorAll('input,button').forEach(b => { b.disabled = on; }); $('seal').textContent = on ? 'Saving' : 'Put in the box'; };
 async function fileIt() {
-  if (S !== 'address') return; document.activeElement.blur(); setStage('busy');
-  const l = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), to: $('to').value.trim(), text, at: sealedAt };
-  const saved = store.add(l); filed = l; paintFront();
+  if (S !== 'address' || sealing) return; const l = { id: sheetId, to: $('to').value.trim(), text, at: sealedAt }; $('toErr').hidden = true; lockAddr(true);
+  // the envelope only goes into the box once the account has the letter
+  try { clearTimeout(sendT); while (sending) await sending; await store.add(l); }
+  catch (e) { lockAddr(false); $('toErr').textContent = noLine(e) ? 'No connection, so it isn’t saved yet. Your letter is still here. Try again.' : 'It couldn’t be saved. Your letter is still here. Try again.'; $('toErr').hidden = false; $('seal').focus({ preventScroll: true }); if (unsent) sendT = setTimeout(sendDraft, 8000); return; }
+  clearTimeout(keepT); LS.drop(UNSENT()); unsent = false; lockAddr(false); document.activeElement.blur(); setStage('busy'); filed = l;
   move(env.position, { y: 2.5 }, .6); await boxStage(); syncBox(0, l.id, true); await setLid(LIDOPEN);
   // fall from the hand into the front slot of the box
   const p0 = V(), q0 = new T.Quaternion(), s0 = V(); env.updateWorldMatrix(true, false); env.matrixWorld.decompose(p0, q0, s0);
@@ -708,19 +823,19 @@ async function fileIt() {
   await tween(.75, t => { env.position.lerpVectors(p0, up, t); env.quaternion.slerpQuaternions(q0, q1, t); env.scale.setScalar(lerp(s0.x, s1, t)); });
   setTimeout(() => snd.play('stamp'), RM ? 0 : 230); await tween(.32, t => env.position.lerpVectors(up, dn, t), inn);
   hand.attach(env); hand.visible = false; syncBox(0, null, true); await wait(.35); await setLid(0);
-  text = ''; LS.set('unsaid-draft', null); newLetter();
-  $('keptMsg').textContent = saved ? 'Kept in this browser. Nobody will be sent this letter.' : 'This browser is blocking storage, so the letter will be gone when you close the page. Download it to keep it.';
+  newLetter();
+  $('keptMsg').textContent = 'Kept in your account until you burn it. Nobody will be sent this letter.';
   say($('keptMsg').textContent); setStage('kept'); $('again').focus({ preventScroll: true }); count();
 }
 async function toDesk() {
-  if (!['kept', 'box'].includes(S)) return; const lidUp = S === 'box'; setStage('busy'); envs.forEach(e => { if (e.up) { e.up = false; } });
+  if (!['kept', 'box'].includes(S) || burning) return; const lidUp = S === 'box'; setStage('busy'); envs.forEach(e => { if (e.up) { e.up = false; } });
   if (lidUp) { syncBox(-1); await wait(.25); await setLid(0); }
   move(box.position, { x: pose.home }, .8); await wait(.2);
   await raise(false); setStage('write'); hintLock = 0; status(); focusTa(); await rollIn(); if (!text) autoType(dateLine + '\n\n', 34);
 }
 
 /* ------------------------------------------------------------------ inside the box */
-const SC = 3.8, LEAN = -.13, SLOTS = 11, envs = new Map(); let sel = 0;
+const SC = 3.8, LEAN = -.13, SLOTS = 11, envs = new Map(); let sel = 0, held = '';
 const slotPos = i => V(0, SC / 4 + .17, BD / 2 - .5 - i * .34);
 const burnU = { value: 0 };
 const boxGeo = flat(envShape, EW, EH), backGeoM = envPaper({ side: T.BackSide, color: '#efe4d0' });
@@ -759,17 +874,17 @@ const nameOf = l => l.to ? 'To ' + l.to : 'To no one in particular';
 function boxText() {
   const list = store.list, l = list[sel], some = !!l;
   $('who').textContent = some ? `${nameOf(l)}, ${longDate(l.at)}` : 'Nothing in here yet.';
-  $('where').textContent = some ? `Letter ${sel + 1} of ${list.length}. Kept in this browser only.` : 'Letters you seal will be kept in this box.';
+  $('where').textContent = some ? `Letter ${sel + 1} of ${list.length}. Kept in your account until you burn it.` : 'Letters you seal will be kept in this box.';
   $('prev').hidden = $('next').hidden = list.length < 2; $('open').hidden = !some; $('prev').disabled = sel <= 0; $('next').disabled = sel >= list.length - 1;
 }
-const pick = i => { const n = store.list.length; if (!n) { sel = 0; syncBox(-1); boxText(); return; } const to = clamp(i, 0, n - 1); if (to !== sel) snd.play('paper'); sel = to; syncBox(sel); boxText(); say($('who').textContent); };
+const pick = i => { const n = store.list.length; if (!n) { sel = 0; syncBox(-1); boxText(); return; } const to = clamp(i, 0, n - 1); if (to !== sel) snd.play('paper'); sel = to; held = store.list[sel].id; syncBox(sel); boxText(); say($('who').textContent); };
 async function openBox() {
-  if (S !== 'write' && S !== 'kept') return; const from = S; flush(); ta.blur(); setStage('busy'); sel = 0; syncBox(-1, null, true);
+  if (S !== 'write' && S !== 'kept') return; const from = S; flush(); const news = store.load('letters').catch(() => {}); ta.blur(); setStage('busy'); sel = 0; syncBox(-1, null, true);
   if (from === 'write') { pullOut(); await wait(.3); raise(true); await wait(.15); await boxStage(); }
-  await setLid(LIDOPEN); setStage('box'); pick(0); ($('open').hidden ? $('leave') : $('open')).focus({ preventScroll: true });
+  await setLid(LIDOPEN); await Promise.race([news, new Promise(r => setTimeout(r, 700))]); setStage('box'); pick(0); ($('open').hidden ? $('leave') : $('open')).focus({ preventScroll: true });
 }
 const count = () => { if (S === 'write') status(); };
-store.listeners.push(() => { count(); if (S === 'box') { sel = clamp(sel, 0, Math.max(0, store.list.length - 1)); if (!burning) { syncBox(store.list.length ? sel : -1); boxText(); } } });
+store.listeners.push(() => { count(); if (S === 'box' && !burning) { const i = store.list.findIndex(l => l.id === held); sel = i < 0 ? clamp(sel, 0, Math.max(0, store.list.length - 1)) : i; held = store.list[sel]?.id; syncBox(store.list.length ? sel : -1); boxText(); } });
 
 /* reading */
 const sheets = l => { // the letter's rows, cut into pages
@@ -778,7 +893,7 @@ const sheets = l => { // the letter's rows, cut into pages
 };
 const reader = $('reader'); let reading = null, burning = false, sight = null;
 function read() {
-  const l = store.list[sel]; if (!l || S !== 'box') return; reading = l; snd.play('paper');
+  const l = store.list[sel]; if (!l || S !== 'box' || burning) return; reading = l; snd.play('paper');
   const all = sheets(l), P = $('pages'), q = TOUCH ? .75 : 1; P.replaceChildren(); if (sight) sight.disconnect();
   // only the pages near the screen are drawn, so a long letter does not fill the memory of a phone
   sight = new IntersectionObserver(es => es.forEach(({ target: c, isIntersecting: on }) => {
@@ -789,10 +904,14 @@ function read() {
   $('rTitle').textContent = `${nameOf(l)}, ${longDate(l.at)}`; askBurn(false); $('copy').textContent = 'Copy text'; reader.showModal(); P.scrollTop = 0;
 }
 const askBurn = on => { $('ask').hidden = !on; $('acts').hidden = on; $('rTitle').textContent = on ? 'Burn this letter? It cannot be brought back.' : reading ? `${nameOf(reading)}, ${longDate(reading.at)}` : ''; if (on) $('noBurn').focus(); };
+const lockBurn = on => { burning = on; $('yesBurn').disabled = $('noBurn').disabled = on; $('yesBurn').textContent = on ? 'Burning it' : 'Burn it for good'; };
 async function burnIt() {
-  const l = reading, e = l && envs.get(l.id); reader.close(); if (!l) return; burning = true; setStage('busy');
+  const l = reading; if (!l || burning) return; lockBurn(true);
+  try { await store.remove(l.id); }
+  catch (e) { lockBurn(false); $('rTitle').textContent = noLine(e) ? 'No connection, so the letter is still in the box. Try again.' : 'It couldn’t be burned, so the letter is still in the box. Try again.'; $('yesBurn').focus(); return; }
+  const e = envs.get(l.id); reader.close(); setStage('busy');
   if (e) { snd.play('burn'); e.b.visible = false; e.g.children[0].material.side = T.DoubleSide; await tween(2.1, t => { e.u.value = Math.max(.002, t); }, t => t); e.g.visible = false; }
-  store.remove(l.id); burning = false; setStage('box'); if (e) { freeEnv(e); envs.delete(l.id); }
+  lockBurn(false); setStage('box'); if (e) { freeEnv(e); envs.delete(l.id); }
   pick(Math.min(sel, store.list.length - 1)); say('The letter is gone.');
   ($('open').hidden ? $('leave') : $('open')).focus({ preventScroll: true });
 }
@@ -858,7 +977,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (S !== 'write' || inField()) return;
-  if (e.key === 'Escape' && store.list.length) { openBox(); return; }
+  if (e.key === 'Escape') { openBox(); return; }
   const up = { ArrowUp: lh, PageUp: lh * 20, ArrowDown: -lh, PageDown: -lh * 20 }[e.key]; if (up) { e.preventDefault(); roll(up); return; }
   if (e.key === 'Backspace' && (e.ctrlKey || e.altKey)) { e.preventDefault(); flush(); const w = text.match(/(\S+|\n)[^\S\n]*$/); for (let n = w ? chars(w[0]).length : 0; n > 0; n--) type('\b', n > 1); return; }
   if (e.ctrlKey || e.metaKey || e.altKey && !e.getModifierState('AltGraph') && e.key.length !== 1) return;
@@ -905,30 +1024,129 @@ on('boxBtn', () => { if (S === 'write' || S === 'kept') openBox(); });
 document.querySelectorAll('.back').forEach(b => b.addEventListener('click', keepWriting));
 $('addr').addEventListener('submit', e => { e.preventDefault(); fileIt(); });
 $('to').addEventListener('input', () => { snd.play('key'); paintFront(); });
-on('putBack', () => reader.close()); on('burn', () => askBurn(true)); on('noBurn', () => { askBurn(false); $('burn').focus(); }); on('yesBurn', burnIt);
+reader.addEventListener('cancel', e => { if (burning) e.preventDefault(); }); on('putBack', () => reader.close()); on('burn', () => askBurn(true)); on('noBurn', () => { askBurn(false); $('burn').focus(); }); on('yesBurn', burnIt);
 on('copy', async () => { try { await navigator.clipboard.writeText(reading.text); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copying is blocked here'; } });
 const chosen = b => reader.contains(b) ? reading : filed;
 document.querySelectorAll('.txt').forEach(b => b.addEventListener('click', () => { const l = chosen(b); if (l) save(new Blob([l.text], { type: 'text/plain;charset=utf-8' }), fileName(l, '.txt')); }));
 document.querySelectorAll('.pdf').forEach(b => b.addEventListener('click', () => { const l = chosen(b); if (l) savePdf(l, b); }));
 const paintSnd = () => $('snd').setAttribute('aria-pressed', snd.on);
 on('snd', () => { snd.on = !snd.on; LS.set('unsaid-sound', snd.on); paintSnd(); if (snd.on) snd.play('key'); focusTa(); });
-addEventListener('focus', () => { if (S === 'write') status(); }); addEventListener('blur', () => { if (S === 'write') status(); });
+addEventListener('focus', () => { if (S === 'write') status(); catchUp(); }); addEventListener('blur', () => { if (S === 'write') status(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keepHere(); sendDraft(); } else catchUp(); });
+addEventListener('pagehide', keepHere); addEventListener('online', sendDraft);
+
+/* ------------------------------------------------------------------ the door
+   Logging in and signing up, on a card in front of the blurred typewriter. */
+const DOOR = {
+  in: { say: 'Log in to open your letters.', go: 'Log in', busy: 'Logging in', ask: 'New here?', alt: 'Sign up', to: 'up' },
+  up: { say: 'Write the letters you never sent. They stay in your account until you burn them.', go: 'Sign up', busy: 'Signing up', ask: 'Have an account?', alt: 'Log in', to: 'in' },
+  reset: { say: 'Type your email to get a link for choosing a new password.', go: 'Send the link', busy: 'Sending', alt: 'Back to log in', to: 'in' },
+  sent: { go: 'Back to log in' },
+  move: { busy: 'Moving', alt: 'Not now' },
+  stuck: { say: 'Your letters can’t be reached right now. Check your connection, then try again.', go: 'Try again', alt: 'Log out' }
+};
+const WHY = [
+  [/invalid-(login-)?credential|wrong-password|user-not-found/, 'That email and password don’t match.'],
+  [/invalid-email/, 'That doesn’t look like an email address.'],
+  [/weak-password|requirements/, 'Choose a longer password, with a number in it.'],
+  [/too-many|quota/, 'Too many tries. Wait a few minutes, then try again.'],
+  [/user-disabled/, 'This account has been turned off.'],
+  [/not-allowed|not-found|restricted|api-key/, 'Logging in isn’t switched on for this site yet.']
+];
+const why = e => noLine(e) ? 'No connection. Check your internet, then try again.' : (WHY.find(w => w[0].test(e?.code)) || [0, 'That didn’t work. Try again in a moment.'])[1];
+let mode = '', moved = null;
+function fail(t, field) {
+  $('cErr').textContent = t; for (const id of ['email', 'pass']) id === field ? $(id).setAttribute('aria-invalid', true) : $(id).removeAttribute('aria-invalid');
+  if (field) $(field).focus();
+}
+function door(m, { say, go, err = '' } = {}) {
+  const d = DOOR[m], email = /^(in|up|reset)$/.test(m), pass = /^(in|up)$/.test(m); mode = $('door').dataset.mode = m;
+  $('cSay').textContent = say || d.say; $('cGo').textContent = go || d.go || ''; $('cGo').hidden = !(go || d.go); $('cGo').disabled = false;
+  $('fEmail').hidden = !email; $('fPass').hidden = !pass; $('cHelp').hidden = m !== 'up'; $('cForgot').hidden = m !== 'in';
+  $('cAsk').textContent = d.ask || ''; $('cTo').textContent = d.alt || ''; $('cAlt').hidden = !d.alt || m === 'stuck' && !me; $('cFoot').hidden = $('cAlt').hidden && $('cForgot').hidden;
+  $('pass').autocomplete = m === 'up' ? 'new-password' : 'current-password'; peek(false); if (S !== 'door') setStage('door'); fail(err);
+  if (!TOUCH) (email && !$('email').value ? $('email') : pass ? $('pass') : email ? $('email') : $('cGo')).focus({ preventScroll: true });
+}
+function peek(on) { $('pass').type = on ? 'text' : 'password'; $('peek').textContent = on ? 'Hide' : 'Show'; $('peek').setAttribute('aria-label', on ? 'Hide password' : 'Show password'); }
+on('peek', () => { peek($('pass').type === 'password'); $('pass').focus({ preventScroll: true }); });
+on('cForgot', () => { if (!$('cGo').disabled) door('reset'); });
+on('cTo', () => { if ($('cGo').disabled) return; if (mode === 'stuck') logOut(); else if (mode === 'move') { LS.set('unsaid-later', true); moved(); } else door(DOOR[mode].to); });
+$('card').addEventListener('submit', async e => {
+  e.preventDefault(); const m = mode, email = $('email').value.trim(), pass = $('pass').value; if ($('cGo').disabled || !m) return;
+  if (m === 'stuck') { location.reload(); return; } if (m === 'sent') { door('in'); return; }
+  if (m !== 'move' && !/^\S+@\S+\.\S+$/.test(email)) { fail('Type your full email address, like name@example.com.', 'email'); return; }
+  if (m === 'in' && !pass) { fail('Type your password.', 'pass'); return; } if (m === 'up' && pass.length < 8) { fail('Use at least 8 characters for your password.', 'pass'); return; }
+  fail(''); $('cGo').disabled = true; $('cGo').textContent = DOOR[m].busy; const sent = () => door('sent', { say: `If there is an account for ${email}, the link is on its way. Look in your spam folder too.` });
+  try {
+    if (m === 'move') { await moveOld(); moved(); }
+    else if (m === 'reset') { await within(A.sendPasswordResetEmail(auth, email)); sent(); }
+    else await within((m === 'up' ? A.createUserWithEmailAndPassword : A.signInWithEmailAndPassword)(auth, email, pass), 25); // came() takes it from here
+  } catch (err) {
+    if (m === 'move') offerMove(noLine(err) ? 'No connection. What didn’t move is still in this browser.' : 'Something didn’t move. It is still in this browser.');
+    else if (m === 'reset' && /user-not-found/.test(err.code)) sent();
+    else if (/already-in-use/.test(err.code)) door('in', { err: 'That email already has an account. Log in instead.' });
+    else door(m, { err: why(err) });
+  }
+});
+
+/* letters written before there were accounts are still in the browser they were written in */
+function older() {
+  const all = LS.get('unsaid-letters', []), d = LS.get('unsaid-draft', null);
+  return { letters: (Array.isArray(all) ? all : []).filter(l => l && l.id && typeof l.text === 'string' && l.text), sheet: d && typeof d.text === 'string' && d.text.trim() && d.text.trim() !== (d.dateLine || '').trim() ? d : null };
+}
+const olderCount = () => { const { letters, sheet } = older(); return letters.length + (sheet ? 1 : 0); };
+function offerMove(err) { const n = olderCount(), one = n === 1; door('move', { err, say: `This browser has ${one ? 'a letter' : n + ' letters'} from before you had an account. Move ${one ? 'it' : 'them'} to your account?`, go: one ? 'Move it' : 'Move them' }); }
+async function moveOld() {
+  const { letters, sheet } = older(), went = await Promise.allSettled(letters.map(l => store.add({ id: String(l.id), to: String(l.to || '').slice(0, 40), text: l.text, at: +l.at || Date.now() })));
+  const left = letters.filter((l, i) => went[i].status === 'rejected'); if (left.length) { LS.set('unsaid-letters', left); throw went.find(w => w.reason).reason; } LS.drop('unsaid-letters');
+  if (sheet) { const d = { id: newId(), text: sheet.text, dateLine: String(sheet.dateLine || ''), startedAt: +sheet.startedAt || Date.now(), savedAt: Date.now() }; await store.keep(d.id, d); store.drafts.push(d); LS.drop('unsaid-draft'); }
+}
+
+function came(u) { // someone logged in or out, here or in another tab
+  if (me) { if (!u || u.uid !== me.uid) { keepHere(); location.reload(); } }
+  else if (u) { me = u; enter(); } else if (!mode) door(LS.get('unsaid-known', false) ? 'in' : 'up');
+}
+async function enter() { // the card goes, the blur clears, and the writer's own sheet rolls in
+  const asked = !!mode; LS.set('unsaid-known', true); document.querySelectorAll('.out').forEach(b => { b.title = 'Logged in as ' + me.email; });
+  try { await store.load('letters', 'drafts'); looked = Date.now(); } catch { door('stuck'); return; }
+  const own = LS.get(UNSENT(), null); let late = false; // typed just before the page last closed, too late for the account
+  if (own && own.id && typeof own.text === 'string' && own.text) {
+    const had = store.drafts.find(d => d.id === own.id);
+    if (!had || had.savedAt < own.savedAt) { store.drafts = store.drafts.filter(d => d !== had).concat(own); late = !await store.keep(own.id, own).then(() => true, () => false); }
+    if (!late) LS.drop(UNSENT());
+  }
+  if (olderCount() && (asked || !LS.get('unsaid-later', false))) { offerMove(); await new Promise(done => { moved = done; }); }
+  $('pass').value = ''; document.activeElement.blur(); setStage('write'); focusTa();
+  const d = unfinished(), rolled = showSheet(d); if (late && d === own) { unsent = true; sendT = setTimeout(sendDraft, 8000); } await rolled;
+}
+async function logOut() {
+  document.querySelectorAll('.out').forEach(b => { b.disabled = true; b.textContent = 'Logging out'; }); flush();
+  await within(sendDraft(), 4).catch(() => {}); keepHere(); try { await A.signOut(auth); } catch {} location.reload();
+}
+document.querySelectorAll('.out').forEach(b => b.addEventListener('click', logOut));
 
 /* ------------------------------------------------------------------ start */
 const sizeWatch = new ResizeObserver(resize); sizeWatch.observe(stage);
 if (TOUCH && window.visualViewport) visualViewport.addEventListener('resize', () => { stage.style.height = visualViewport.height + 'px'; stage.style.bottom = 'auto'; });
 
+const SAMPLE = `Dear you,
+
+I have started this letter more times than I can count, and every time I stop at the same place. There are things I should have said when you were still standing in the doorway, and I let you go without a word.
+
+So here they are, on a clean sheet of paper. I am not going to send this. I only want to have said it once, all the way to the end, without being afraid of what you might say back.
+
+You were right about the summer. You were right about the house too, and the long way home, and how quiet I get when something matters to me.`; // on the blurred sheet behind the log-in card
 async function start() {
+  const link = !conf.apiKey || PRACTICE && !HERE ? null : connect(); if (link) link.catch(() => {});
   const fonts = Promise.all(['40px "Special Elite"', '40px "Courier Prime"', '500 40px Jost'].map(f => document.fonts.load(f).catch(() => {})));
   const repaint = () => { measureFont(); box.userData.paint(); base.userData.paint(); shown = [[null]]; ink(); };
   await Promise.race([fonts, new Promise(r => setTimeout(r, 3500))]);
-  const d = LS.get('unsaid-draft', null);
-  dateLine = longDate(startedAt);
-  if (d && typeof d.text === 'string' && d.text.trim() && d.text.trim() !== (d.dateLine || '').trim()) { text = d.text; dateLine = d.dateLine || ''; startedAt = d.startedAt || startedAt; rows = layout(text); page = cur().p; }
-  repaint(); fonts.then(repaint);
-  paintSnd(); resize(); setSheet(AWAY); aim(); setStage('write'); status();
-  $('wait').remove(); gl.classList.add('on'); focusTa(); await rollIn();
-  if (!text) { await wait(.5); if (!text) autoType(dateLine + '\n\n', 62); }
+  text = SAMPLE; rows = layout(text); repaint(); fonts.then(repaint);
+  paintSnd(); resize(); setStage('door'); aim(true); $('wait').remove(); gl.classList.add('on'); $('cNote').hidden = !PRACTICE || !HERE;
+  if (!link) { door('stuck', { say: 'Accounts aren’t set up on this site yet. The steps are in the README.' }); $('cGo').hidden = true; return; }
+  const slow = setTimeout(() => door('stuck'), 20000); // still carries on if the answer comes after all
+  try { await link; } catch { door('stuck'); return; } finally { clearTimeout(slow); }
+  mode = ''; A.onAuthStateChanged(auth, came);
 }
 start();
 }
