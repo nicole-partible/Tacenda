@@ -33,10 +33,11 @@ service cloud.firestore {
     }
 
     function draft(d) {
-      return d.keys().hasOnly(['text', 'dateLine', 'startedAt', 'savedAt'])
+      return d.keys().hasOnly(['text', 'dateLine', 'startedAt', 'stoppedAt', 'savedAt'])
         && d.text is string && d.text.size() > 0 && d.text.size() <= 40000
         && d.dateLine is string && d.dateLine.size() <= 100
-        && d.startedAt is number && d.savedAt is number;
+        && d.startedAt is number && d.get('stoppedAt', 0) is number
+        && d.savedAt is number;
     }
   }
 }
