@@ -128,12 +128,15 @@ function setGrid(g) {
   ROWS = Math.floor(PH / LH) - TOP - Math.ceil(TOP * .8); cw = CW * U; lh = LH * U;
 }
 setGrid(GRIDS[2]);
+const GAP = '   ', STARTED = GAP + 'Started ', STOPPED = GAP + 'Stopped '; // typed beside the date
 const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter() : null;
 const chars = s => /^[\x20-\x7e\n]*$/.test(s) ? s.split('') : seg ? [...seg.segment(s)].map(x => x.segment) : Array.from(s);
 
 function layout(text) {
-  const rows = [];
-  for (const para of text.split('\n')) {
+  const rows = [], paras = text.split('\n');
+  // the date and each time beside it move to the next row in one piece
+  if (paras[0].includes(STARTED)) paras[0] = paras[0].split(GAP).map(p => p.length > COLS ? p : p.replace(/ /g, '\u00a0')).join(GAP);
+  for (const para of paras) {
     let line = [], word = [];
     const flush = () => {
       if (!word.length) return;
@@ -147,7 +150,7 @@ function layout(text) {
     };
     for (const c of chars(para)) {
       if (c === ' ') { flush(); if (line.length < COLS) line.push(' '); }
-      else word.push(c);
+      else word.push(c === '\u00a0' ? ' ' : c);
     }
     flush();
     rows.push(line);
@@ -155,6 +158,7 @@ function layout(text) {
   return rows;
 }
 const longDate = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+const clock = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ');
 
 /* ------------------------------------------------------------------ store
    Letters are kept in this browser. */
@@ -570,20 +574,38 @@ function resize() {
   pose = { z: cam.position.z + ray.z * t - BD / 2 * sc, s: sc, home: bh * a / 2 + 6 * sc };
   box.scale.setScalar(sc); box.position.z = pose.z; if (S === 'write' || S === 'load') box.position.x = pose.home;
   const g = GRIDS[W < 560 ? 0 : W < 900 ? 1 : W < 1500 ? 2 : 3];
-  if (g !== grid) { setGrid(g); ghosts = {}; rows = layout(text); page = cur().p; shown = [[null]]; ink(); }
+  if (g !== grid) { setGrid(g); ghosts = {}; rows = layout(folded ? finished() : text); page = cur().p; shown = [[null]]; ink(); }
   if (S === 'write' && !swapping) aim(!M.hold);
   wake();
 }
 scene.background = new T.Color('#241a13');
 
 /* ------------------------------------------------------------------ writing */
-let S = 'load', text = '', rows = [[]], page = 0, shown = [], ghosts = {}, swapping = false, queue = [], qTimer = 0, startedAt = Date.now(), dateLine = '';
+let S = 'load', text = '', rows = [[]], page = 0, shown = [], ghosts = {}, swapping = false, queue = [], qTimer = 0, startedAt = 0, stoppedAt = 0, dateLine = '', folded = false;
 const setStage = s => { S = s; stage.dataset.s = s; wake(); };
 const cur = () => { const r = rows.length - 1; return { p: Math.floor(r / ROWS), r: r % ROWS, c: Math.min(rows[r].length, COLS) }; };
 const pageRows = p => rows.slice(p * ROWS, (p + 1) * ROWS);
-const empty = () => !text.trim() || text.trim() === dateLine.trim();
+const empty = () => dateLine.startsWith(text.trim()); // nothing on the sheet but the date, or a part of it
+
+/* The date line keeps time. The first letter puts the time beside the date, and
+   the letter goes into its envelope with the time of the last one. */
+const dateFirst = () => { if (!text && !queue.length) queue = chars(dateLine + '\n\n'); }; // waiting to be typed, ahead of anything the writer types
+function dateAs(line) { // type the date line over, unless the writer has changed it
+  const next = text[dateLine.length]; if (!dateLine || !text.startsWith(dateLine) || next && next !== '\n') return;
+  text = line + text.slice(dateLine.length); dateLine = line;
+}
+function keepTime() { // after every change to the words
+  const now = stoppedAt = Date.now();
+  if (empty()) { if (startedAt) { startedAt = 0; dateAs(longDate(now)); } }
+  else if (!startedAt) { startedAt = now; dateAs(longDate(now) + STARTED + clock(now)); }
+  else if (!dateLine.includes(STARTED)) dateAs(dateLine + STARTED + clock(startedAt)); // begun before the sheet kept time
+}
+function finished() { // the sheet as it goes into the envelope
+  if (!dateLine.includes(STARTED) || !text.startsWith(dateLine)) return text; const day = longDate(stoppedAt);
+  return dateLine + STOPPED + (day === longDate(startedAt) ? '' : day + ', ') + clock(stoppedAt) + text.slice(dateLine.length);
+}
 let saveT = 0;
-const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => LS.set('unsaid-draft', { text, dateLine, startedAt }), 250); };
+const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => LS.set('unsaid-draft', { text, dateLine, startedAt, stoppedAt }), 250); };
 
 const strip = canvas(PW, 8), stripX = strip.getContext('2d'), stripT = new T.Texture(strip), spot = new T.Vector2();
 function send(i) { // hand the graphics card one line, not the whole sheet
@@ -624,12 +646,12 @@ function type(ch, quiet) {
   const before = rows.length, was = cur();
   if (ch === '\b') {
     if (!text) { if (!quiet) snd.play('dud'); return; }
-    const all = chars(text), gone = all.pop(); text = all.join('');
+    const all = chars(text), gone = all.pop(); text = all.join(''); keepTime();
     if (gone !== '\n' && gone !== ' ') (ghosts[was.p] ||= []).push({ ch: gone, r: was.r, c: was.c - 1 });
     rows = layout(text); if (!quiet) snd.play('dud'); ink(); aim();
   } else {
     if (text.length >= MAXCHARS) { snd.play('dud'); hint(FULL); return; }
-    text += ch; rows = layout(text); const now = cur();
+    text += ch; keepTime(); rows = layout(text); const now = cur();
     if (ch !== '\n') press(ch); if (ch !== '\n' && ch !== ' ') M.strike = 0;
     if (!quiet) { snd.play(ch === '\n' ? 'return' : ch === ' ' ? 'space' : 'key'); if (rows.length > before && ch !== '\n') snd.play('return'); else if (now.c === COLS - 6 && ch !== '\n') snd.play('bell'); }
     if (RM) ink(); else setTimeout(ink, 28);
@@ -641,7 +663,7 @@ const FULL = 'This letter is full. Put it in an envelope and start another.';
 function autoType(s, gap) { queue.push(...chars(s)); clearTimeout(qTimer); const go = () => { if (!queue.length) return; type(queue.shift(), !document.hasFocus() || !snd.ac); qTimer = setTimeout(go, gap); }; RM ? flush() : go(); }
 function flush() { // put down everything still waiting to be typed, at once
   clearTimeout(qTimer); if (!queue.length) return; const all = queue; queue = []; if (S !== 'write') return;
-  const s = all.splice(0, Math.max(0, MAXCHARS - text.length)).join(''); text += s; rows = layout(text); ink(); aim(); status(); saveDraft(); if (all.length) hint(FULL);
+  const s = all.splice(0, Math.max(0, MAXCHARS - text.length)).join(''); text += s; keepTime(); rows = layout(text); ink(); aim(); status(); saveDraft(); if (all.length) hint(FULL);
 }
 const userType = ch => { snd.wake(); flush(); type(ch); };
 
@@ -657,12 +679,13 @@ function roll(d) { if (S !== 'write' || swapping || M.hold) return; M.look = cla
 const focusTa = () => { if (!TOUCH && S === 'write') ta.focus({ preventScroll: true }); };
 
 function newLetter() {
-  text = ''; rows = [[]]; ghosts = {}; queue = []; page = 0; shown = [[null]]; startedAt = Date.now(); dateLine = longDate(startedAt); swapping = false; ink(); aim();
+  text = ''; rows = [[]]; ghosts = {}; queue = []; page = 0; shown = [[null]]; startedAt = stoppedAt = 0; dateLine = longDate(Date.now()); folded = swapping = false; dateFirst(); ink(); aim();
 }
 /* ------------------------------------------------------------------ envelope */
 const raise = up => { snd.play('slide'); const { top: a, base: b } = gone, to = up ? 1 : 0; return tween(.5, t => setGone(lerp(a, to, t), lerp(b, to, t)), up ? inn : out); };
 async function foldUp() {
-  if (empty() || S !== 'write') return; flush(); ta.blur(); setStage('busy'); say('Folding the letter.');
+  if (S !== 'write') return; flush(); if (empty()) return; ta.blur(); setStage('busy'); say('Folding the letter.');
+  folded = true; rows = layout(finished()); ink();
   // the sheet on the roller becomes the sheet in the hand, at the same size and place
   const k = HD / (far * hand.scale.x), y0 = (topY + M.feed - SH / 2) * k; M.hold = true; await tween(.26, t => setGone(0, t), inn);
   hand.visible = true; env.position.set(0, -12, 0); env.rotation.set(0, 0, 0); env.scale.setScalar(1); setFlap(0); seal.visible = false;
@@ -689,7 +712,7 @@ function paintFront() { envFrontM.map.dispose(); envFrontM.map = envFrontM.emiss
 async function keepWriting() {
   if (S !== 'insert' && S !== 'address') return; setStage('busy'); snd.play('paper');
   await Promise.all([move(env.position, { y: -13 }, .5, inn), move(letter.position, { y: 14 }, .5, inn)]); hand.visible = false;
-  await raise(false); setStage('write'); aim(); status(); focusTa(); await rollIn();
+  await raise(false); setStage('write'); folded = false; rows = layout(text); ink(); aim(); status(); focusTa(); await rollIn();
 }
 const boxStage = () => { snd.play('slide'); return move(box.position, { x: 0 }, .85); };
 const setLid = to => { if (to === 0) setTimeout(() => snd.play('lid'), RM ? 0 : 380); else snd.play('lid'); return move(lid.rotation, { x: to }, .5, to === 0 ? inn : io); };
@@ -697,7 +720,7 @@ const setLid = to => { if (to === 0) setTimeout(() => snd.play('lid'), RM ? 0 : 
 let filed = null; // the letter that went into the box last
 async function fileIt() {
   if (S !== 'address') return; document.activeElement.blur(); setStage('busy');
-  const l = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), to: $('to').value.trim(), text, at: sealedAt };
+  const l = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), to: $('to').value.trim(), text: finished(), at: sealedAt };
   const saved = store.add(l); filed = l; paintFront();
   move(env.position, { y: 2.5 }, .6); await boxStage(); syncBox(0, l.id, true); await setLid(LIDOPEN);
   // fall from the hand into the front slot of the box
@@ -716,7 +739,7 @@ async function toDesk() {
   if (!['kept', 'box'].includes(S)) return; const lidUp = S === 'box'; setStage('busy'); envs.forEach(e => { if (e.up) { e.up = false; } });
   if (lidUp) { syncBox(-1); await wait(.25); await setLid(0); }
   move(box.position, { x: pose.home }, .8); await wait(.2);
-  await raise(false); setStage('write'); hintLock = 0; status(); focusTa(); await rollIn(); if (!text) autoType(dateLine + '\n\n', 34);
+  await raise(false); setStage('write'); hintLock = 0; status(); focusTa(); await rollIn(); dateFirst(); if (!text) autoType('', 34);
 }
 
 /* ------------------------------------------------------------------ inside the box */
@@ -923,12 +946,13 @@ async function start() {
   const repaint = () => { measureFont(); box.userData.paint(); base.userData.paint(); shown = [[null]]; ink(); };
   await Promise.race([fonts, new Promise(r => setTimeout(r, 3500))]);
   const d = LS.get('unsaid-draft', null);
-  dateLine = longDate(startedAt);
-  if (d && typeof d.text === 'string' && d.text.trim() && d.text.trim() !== (d.dateLine || '').trim()) { text = d.text; dateLine = d.dateLine || ''; startedAt = d.startedAt || startedAt; rows = layout(text); page = cur().p; }
+  if (d && typeof d.text === 'string') { text = d.text; dateLine = d.dateLine || ''; startedAt = d.startedAt || Date.now(); stoppedAt = d.stoppedAt || startedAt; }
+  if (empty()) { text = ''; dateLine = longDate(Date.now()); startedAt = stoppedAt = 0; dateFirst(); }
+  rows = layout(text); page = cur().p;
   repaint(); fonts.then(repaint);
   paintSnd(); resize(); setSheet(AWAY); aim(); setStage('write'); status();
   $('wait').remove(); gl.classList.add('on'); focusTa(); await rollIn();
-  if (!text) { await wait(.5); if (!text) autoType(dateLine + '\n\n', 62); }
+  if (!text) { await wait(.5); if (!text) autoType('', 62); }
 }
 start();
 }

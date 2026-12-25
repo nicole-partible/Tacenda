@@ -17,6 +17,8 @@ Everything is in `index.html`. Open it in a browser, or host the folder on any s
 | Open the box while a letter is in progress | Esc |
 | Download a letter | "Download .txt" or "Download PDF", right after it goes in the box or when you open it later. The PDF looks like the typed sheet |
 
+The sheet keeps time beside the date. The time you started goes there with your first letter. The time you stopped is that of your last letter, and it is added when you put the letter in its envelope. Both stay on the letter in the box and in the downloads.
+
 A laptop-sized window fits 90 letters on a line and 70 lines on a sheet. Larger windows fit more, and a phone fits fewer. When a sheet is full, a new one rolls in. A letter can be up to 30,000 characters long.
 
 ## Where letters are kept
