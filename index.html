@@ -94,7 +94,7 @@ body:has(dialog[open]) :is(header,#bar){visibility:hidden}
 <main id="stage" data-s="load">
   <canvas id="gl" tabindex="-1" aria-hidden="true"></canvas>
   <p id="wait">Rolling in a sheet of paper</p>
-  <textarea id="ta" aria-label="Your letter. Type here and it prints on the typewriter." autocapitalize="sentences" autocomplete="off" spellcheck="false" tabindex="0"></textarea>
+  <textarea id="ta" aria-label="Your letter. Type here and it prints on the typewriter. Tab indents, and Shift and Tab goes to the buttons." autocapitalize="sentences" autocomplete="off" spellcheck="false" tabindex="0"></textarea>
   <h1>Unsaid letters</h1>
   <header>
     <button class="out">Log out</button>
@@ -288,6 +288,7 @@ const snd = {
     const r = .92 + Math.random() * .16;
     if (n === 'key') { this.hiss(0, .05, 'bandpass', 2300 * r, 1500, 1.1, .55); this.hiss(0, .014, 'highpass', 5200, 5200, .7, .35); this.tone(0, .07, 190 * r, 80, .34); this.hiss(.055, .03, 'bandpass', 3400 * r, 3000, 2, .1); }
     if (n === 'space') { this.hiss(0, .06, 'bandpass', 900 * r, 600, 1, .4); this.tone(0, .09, 130 * r, 60, .4); }
+    if (n === 'tab') { for (let i = 0; i < 6; i++) this.hiss(i * .018, .013, 'bandpass', 3000 + i * 60, 2600, 3, .2); this.hiss(.115, .05, 'bandpass', 1050, 680, 1, .42); this.tone(.115, .09, 125, 56, .4); }
     if (n === 'dud') { this.hiss(0, .03, 'bandpass', 1200, 900, 1, .25); }
     if (n === 'bell') { this.tone(.05, 1.3, 2093, 2090, .13); this.tone(.05, .8, 5650, 5640, .05); this.tone(.05, .4, 8900, 8890, .025); }
     if (n === 'return') { for (let i = 0; i < 13; i++) this.hiss(.02 + i * .019, .014, 'bandpass', 3000 + i * 60, 2600, 3, .2); this.hiss(.27, .06, 'bandpass', 1100, 700, 1, .5); this.tone(.27, .11, 120, 55, .45); }
@@ -745,7 +746,7 @@ function type(ch, quiet) {
   const before = rows.length, was = cur();
   if (ch === '\b') {
     if (!text) { if (!quiet) snd.play('dud'); return; }
-    const all = chars(text), gone = all.pop(); text = all.join(''); keepTime();
+    const all = chars(text), gone = all.pop(); text = all.join(''); keepTime(); while (jumps.length && jumps[jumps.length - 1][0] > text.length) jumps.pop();
     if (gone !== '\n' && gone !== ' ') (ghosts[was.p] ||= []).push({ ch: gone, r: was.r, c: was.c - 1 });
     rows = layout(text); if (!quiet) snd.play('dud'); ink(); aim();
   } else {
@@ -765,7 +766,20 @@ function flush() { // put down everything still waiting to be typed, at once
   let n = 0, room = MAXCHARS - text.length; while (n < all.length && (room -= all[n].length) >= 0) n++;
   text += all.splice(0, n).join(''); keepTime(); rows = layout(text); ink(); aim(); status(); saveDraft(); if (all.length) hint(FULL);
 }
-const userType = ch => { snd.wake(); flush(); type(ch); };
+const userType = ch => { snd.wake(); flush(); for (let n = ch === '\b' ? jumpBack() : 1; n > 0; n--) type(ch, n > 1); };
+/* Tab runs the carriage to the next stop. The stops are five letters apart, and
+   one Backspace takes a whole jump back. */
+const STOP = 5; let jumps = []; // where each jump on this sheet ended, and how long it was
+function tab() {
+  if (S !== 'write') return; snd.wake(); flush();
+  const { c } = cur(), n = Math.min(STOP - c % STOP, COLS - c); if (n < 1) { snd.play('dud'); return; }
+  if (text.length + n > MAXCHARS) { snd.play('dud'); hint(FULL); return; }
+  text += ' '.repeat(n); keepTime(); jumps.push([text.length, n]); rows = layout(text);
+  snd.play('tab'); if (c < COLS - 6 && c + n >= COLS - 6) snd.play('bell'); ink(); aim(); status(); saveDraft();
+}
+function jumpBack() { // how many letters this Backspace takes
+  const [at, n] = jumps[jumps.length - 1] || []; return at === text.length && text.endsWith(' '.repeat(n)) ? jumps.pop()[1] : 1;
+}
 
 let hintLock = 0;
 function hint(t, ms = 5000) { $('hint').textContent = t; hintLock = Date.now() + ms; clearTimeout(hint.t); hint.t = setTimeout(status, ms + 30); }
@@ -779,7 +793,7 @@ function roll(d) { if (S !== 'write' || swapping || M.hold) return; M.look = cla
 const focusTa = () => { if (!TOUCH && S === 'write') ta.focus({ preventScroll: true }); };
 
 function setText(d) { // d: an unfinished letter from the account, or nothing for a clean sheet
-  clearTimeout(qTimer); clearTimeout(sendT); clearTimeout(keepT); queue = []; ghosts = {}; inAccount = !!d; unsent = stranded = folded = false;
+  clearTimeout(qTimer); clearTimeout(sendT); clearTimeout(keepT); queue = []; jumps = []; ghosts = {}; inAccount = !!d; unsent = stranded = folded = false;
   sheetId = d ? d.id : newId(); text = d ? d.text : ''; dateLine = d ? d.dateLine || '' : longDate(Date.now()); startedAt = d ? d.startedAt || Date.now() : 0; stoppedAt = d && d.stoppedAt || startedAt; if (!d) dateFirst(); rows = layout(text);
 }
 function newLetter() { setText(); page = 0; shown = [[null]]; swapping = false; ink(); aim(); }
@@ -1006,6 +1020,10 @@ addEventListener('keydown', e => {
   }
   if (S !== 'write' || inField()) return;
   if (e.key === 'Escape') { openBox(); return; }
+  if (e.key === 'Tab' && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey && document.activeElement?.tagName !== 'BUTTON') { // from a button, Tab goes on to the next one as usual
+    e.preventDefault(); if (e.shiftKey) [...document.querySelectorAll('.s-write button')].find(b => !b.hidden)?.focus(); else if (!e.repeat) { focusTa(); tab(); }
+    return;
+  }
   const up = { ArrowUp: lh, PageUp: lh * 20, ArrowDown: -lh, PageDown: -lh * 20 }[e.key]; if (up) { e.preventDefault(); roll(up); return; }
   if (e.key === 'Backspace' && (e.ctrlKey || e.altKey)) { e.preventDefault(); flush(); const w = text.match(/(\S+|\n)[^\S\n]*$/); for (let n = w ? chars(w[0]).length : 0; n > 0; n--) type('\b', n > 1); return; }
   if (e.ctrlKey || e.metaKey || e.altKey && !e.getModifierState('AltGraph') && e.key.length !== 1) return;
