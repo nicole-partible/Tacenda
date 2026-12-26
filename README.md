@@ -21,9 +21,11 @@ As it comes, the page keeps accounts and letters in this site's own Firebase pro
 | Action | How |
 | --- | --- |
 | Type | Your keyboard. On a phone, tap the paper to open the keyboard. The drawn keys work too |
+| Indent | Tab runs to the next stop, and the stops are five letters apart. One Backspace takes it back |
 | Delete a letter or a word | Backspace, or Ctrl + Backspace |
 | Reread the page | Scroll, drag the paper, or use the arrow keys |
 | Put the letter away | The small "Put in an envelope" button |
+| Reach the buttons without a mouse | Shift + Tab |
 | Open the box while a letter is in progress | Esc |
 | Log out | "Log out" at the top of the box. On a computer it is also next to the box button while the sheet is empty |
 | Download a letter | "Download .txt" or "Download PDF", right after it goes in the box or when you open it later. The PDF looks like the typed sheet |
