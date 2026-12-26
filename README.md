@@ -11,6 +11,7 @@ As it comes, the page keeps accounts and letters in this site's own Firebase pro
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole page |
+| `icons/` | The typewriter icon, plain for browser tabs and detailed for a phone's home screen |
 | `firebase-config.js` | Which Firebase project keeps the accounts and letters |
 | `firestore.rules` | Who may read, write and burn what |
 | `firebase.json` | Settings for Firebase's command line tool |
