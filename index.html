@@ -41,6 +41,7 @@ button:disabled{opacity:.4;cursor:default}
 #snd[aria-pressed=false] .w{display:none}#snd[aria-pressed=true] .x{display:none}
 #bar{position:absolute;z-index:1;inset:auto 0 0;display:flex;justify-content:center;padding:0 18px max(16px,env(safe-area-inset-bottom,0px));pointer-events:none}
 #bar>*{display:none;pointer-events:auto;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;max-width:620px;margin:0}
+#where{display:inline-block;text-wrap:balance}
 #stage[data-s=write] .s-write,#stage[data-s=insert] .s-insert,#stage[data-s=address] .s-address,#stage[data-s=kept] .s-kept,#stage[data-s=box] .s-box{display:flex}
 #bar .s-write{position:absolute;inset:auto 18px var(--deck,16px);max-width:none;justify-content:flex-end;pointer-events:none}
 #bar .s-write button{pointer-events:auto}
@@ -293,6 +294,7 @@ const snd = {
     if (n === 'bell') { this.tone(.05, 1.3, 2093, 2090, .13); this.tone(.05, .8, 5650, 5640, .05); this.tone(.05, .4, 8900, 8890, .025); }
     if (n === 'return') { for (let i = 0; i < 13; i++) this.hiss(.02 + i * .019, .014, 'bandpass', 3000 + i * 60, 2600, 3, .2); this.hiss(.27, .06, 'bandpass', 1100, 700, 1, .5); this.tone(.27, .11, 120, 55, .45); }
     if (n === 'zip') { for (let i = 0; i < 26; i++) this.hiss(i * .017, .012, 'bandpass', 2200 + i * 70, 2200, 4, .16); this.hiss(0, .5, 'bandpass', 2600, 5200, .8, .12, .1); }
+    if (n === 'flick') { this.hiss(0, .04, 'bandpass', 4300 * r, 2500, .9, .13, .002); this.hiss(.012, .03, 'lowpass', 700 * r, 400, .8, .12); }
     if (n === 'paper') this.hiss(0, .28, 'bandpass', 5200 * r, 2600, .7, .17, .07);
     if (n === 'slide') this.hiss(0, .7, 'lowpass', 420, 240, .6, .3, .2);
     if (n === 'stamp') { this.tone(0, .16, 140, 50, .6); this.hiss(0, .04, 'lowpass', 900, 500, 1, .4); }
@@ -512,7 +514,7 @@ const cast = (() => { const c = canvas(4, 64), x = c.getContext('2d'), g = x.cre
 const press = ch => { const c = ch.toLowerCase(), k = keys.get(c) || keys.get('pqwertyuio'[c]) || keyG[ch.codePointAt(0) % 28]; k.t = .07; wake(); };
 /* how far each half of the machine has moved out of the picture, 0 to 1 */
 const gone = { top: 0, base: 0 };
-function setGone(t, b) { gone.top = t; gone.base = b; mech.position.y = lift * t; base.position.set(0, baseY - dip * b, .55); cast.position.set(0, baseY + .085 - dip * b, .3); base.visible = cast.visible = b < 1; }
+function setGone(t, b) { gone.top = t; gone.base = b; mech.position.y = lift * t; base.position.set(0, baseY - dip * b, .55); cast.position.set(0, baseY + .085 - dip * b, .3); base.visible = cast.visible = b < 1; mech.visible = t < 1; }
 
 /* the type guide, built in letter widths: it points at where the next letter
    lands, and hides the ribbon and the type bar until a key is struck */
@@ -547,7 +549,7 @@ const LIDOPEN = -1.95;
 
 /* envelope faces */
 const EW = 7.2, EH = 3.6;
-function envFront(to, at, w = 1024) {
+function envFront(to, at, w = 1024) { // without a date, the face stays blank
   const c = canvas(w, w / 2), x = c.getContext('2d'), k = w / 1024; x.scale(k, k);
   x.fillStyle = '#fdf3e0'; x.fillRect(0, 0, 1024, 512);
   const E = 24; x.save(); x.beginPath(); x.rect(0, 0, 1024, 512); x.rect(E, E, 1024 - 2 * E, 512 - 2 * E); x.clip('evenodd');
@@ -557,7 +559,7 @@ function envFront(to, at, w = 1024) {
   x.fillStyle = '#4a0c1b'; x.textAlign = 'center'; x.font = '500 23px Jost,sans-serif'; ['No', 'stamp', 'needed'].forEach((s, i) => x.fillText(s, 897, 116 + i * 28));
   x.fillStyle = INK; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   const name = to || ''; let px = 78; x.font = px + 'px ' + FACE; const wd = x.measureText(name).width; if (wd > 690) { px *= 690 / wd; x.font = px + 'px ' + FACE; }
-  grain(x, 1024, 512, (at || 1) % 97 + 5); x.fillStyle = INK;
+  grain(x, 1024, 512, (at || 1) % 97 + 5); if (!at) return c; x.fillStyle = INK;
   x.fillText(name, 170, 296);
   x.globalAlpha = .55; x.fillRect(166, 318, 700, 2.500); x.globalAlpha = 1;
   x.font = '34px ' + FACE; x.fillText('To', 100, 296); x.fillText(longDate(at), 170, 372);
@@ -623,6 +625,7 @@ function step(real) {
     setHead(); busy = true;
   }
   if (M.strike >= 0) { M.strike += M.strike ? real : .02; const t = M.strike, a = t < .035 ? t / .035 : Math.max(0, 1 - (t - .045) / .085); if (t > .14) M.strike = -1; strike(RM || M.strike < 0 ? 0 : clamp(a, 0, 1)); busy = true; }
+  if (lookAlong(real)) busy = true;
   return moveKeys(real) || busy;
 }
 
@@ -649,8 +652,8 @@ function resize() {
   stage.dataset.deck = onDeck ? 'on' : 'off'; stage.style.setProperty('--deck', Math.round(show / PX - (onDeck ? deck / 2 + 16 : -12)) + 'px');
   LOW = topY + vh / 2 - show - (onDeck ? .26 : 52 * PX + .1);
   HD = dist * .62; const hh = HD * tan, hw = hh * a; hand.scale.setScalar(Math.min(hh / 7, hw / 3.95)); hand.position.copy(cam.position).addScaledVector(DIR, HD);
-  // where the box stands on the desk so that it fills the same view
-  const ray = V(0, -.5, .5).unproject(cam).sub(cam.position).normalize(), t = -cam.position.y / ray.y, bh = 2 * t * ray.dot(DIR) * tan, sc = Math.min(bh * .092, bh * a * .165);
+  // where the box stands on the desk: just above the strip of buttons, as large as it can be with an envelope held up over it
+  const foot = W < 480 ? 178 : 138, ray = V(0, foot / H * 2 - 1, .5).unproject(cam).sub(cam.position).normalize(), t = -cam.position.y / ray.y, bh = 2 * t * ray.dot(DIR) * tan, sc = Math.min(Math.max(60, H - foot - (W < 760 ? 52 : 12)) / 6.1, W * .185) * bh / H;
   pose = { z: cam.position.z + ray.z * t - BD / 2 * sc, s: sc, home: bh * a / 2 + 6 * sc };
   box.scale.setScalar(sc); box.position.z = pose.z; if (S === 'write' || S === 'load' || S === 'door') box.position.x = pose.home;
   const g = GRIDS[W < 560 ? 0 : W < 900 ? 1 : W < 1500 ? 2 : 3];
@@ -731,14 +734,15 @@ function aim(now) {
   if (now) { M.x = M.tx; M.d = M.td; setSheet(M.feed = M.tfeed); setHead(); }
   wake();
 }
-const pullOut = () => { M.hold = true; snd.play('zip'); const f0 = M.feed; return tween(.45, t => setSheet(M.feed = lerp(f0, AWAY, t)), inn); };
+let told = 0; // the sheet does what it was told last: the box may be opened, or the letter folded, while the sheet is still rolling in
+const feedTo = (dur, f, ease) => { const mine = ++told; M.hold = true; snd.play('zip'); return tween(dur, t => { if (mine === told) setSheet(M.feed = f(t)); }, ease).then(() => mine === told); };
+const pullOut = () => { const f0 = M.feed; return feedTo(.45, t => lerp(f0, AWAY, t), inn); };
 async function rollIn() {
-  M.hold = true; snd.play('zip'); await tween(.7, t => setSheet(M.feed = lerp(AWAY, M.tfeed, t)), out);
-  M.x = M.tx; M.d = M.td; M.hold = false; wake();
+  if (await feedTo(.7, t => lerp(AWAY, M.tfeed, t), out)) { M.x = M.tx; M.d = M.td; M.hold = false; wake(); }
 }
 async function swapTo(p) {
-  page = p; if (swapping) return; swapping = true; await pullOut();
-  swapping = false; shown = [[null]]; ink(); await rollIn();
+  page = p; if (swapping) return; swapping = true; const still = await pullOut();
+  swapping = false; shown = [[null]]; ink(); if (still) await rollIn();
 }
 
 function type(ch, quiet) {
@@ -817,7 +821,7 @@ async function foldUp() {
   if (S !== 'write') return; flush(); if (empty()) return; ta.blur(); setStage('busy'); say('Folding the letter.');
   folded = true; rows = layout(finished()); ink();
   // the sheet on the roller becomes the sheet in the hand, at the same size and place
-  const k = HD / (far * hand.scale.x), y0 = (topY + M.feed - SH / 2) * k; M.hold = true; await tween(.26, t => setGone(0, t), inn);
+  const k = HD / (far * hand.scale.x), y0 = (topY + M.feed - SH / 2) * k; told++; M.hold = true; await tween(.26, t => setGone(0, t), inn);
   hand.visible = true; env.position.set(0, -12, 0); env.rotation.set(0, 0, 0); env.scale.setScalar(1); setFlap(0); seal.visible = false;
   setFold(0, 0); letter.position.set(0, y0, .04); letter.rotation.z = 0; letter.scale.setScalar(k); letter.visible = true; setSheet(M.feed = AWAY); snd.play('zip'); raise(true);
   await tween(.85, t => { letter.position.y = lerp(y0, .3, t); letter.scale.setScalar(lerp(k, FIT, t)); letter.rotation.z = Math.sin(t * Math.PI) * -.02; }); await wait(.2);
@@ -856,77 +860,132 @@ async function fileIt() {
   try { clearTimeout(sendT); while (sending) await sending; await store.add(l); }
   catch (e) { lockAddr(false); $('toErr').textContent = noLine(e) ? 'No connection, so it isn’t saved yet. Your letter is still here. Try again.' : 'It couldn’t be saved. Your letter is still here. Try again.'; $('toErr').hidden = false; $('seal').focus({ preventScroll: true }); if (unsent) sendT = setTimeout(sendDraft, 8000); return; }
   clearTimeout(keepT); LS.drop(UNSENT()); unsent = false; lockAddr(false); document.activeElement.blur(); setStage('busy'); filed = l;
-  move(env.position, { y: 2.5 }, .6); await boxStage(); syncBox(0, l.id, true); await setLid(LIDOPEN);
-  // fall from the hand into the front slot of the box
+  move(env.position, { y: 2.5 }, .6); await boxStage(); settle(l.id); await setLid(LIDOPEN);
+  // fall from the hand into its place in the box
   const p0 = V(), q0 = new T.Quaternion(), s0 = V(); env.updateWorldMatrix(true, false); env.matrixWorld.decompose(p0, q0, s0);
   box.updateWorldMatrix(true, false);
-  const slot = slotPos(0), up = box.localToWorld(slot.clone().add(V(0, 3.1, .1))), dn = box.localToWorld(slot.clone()), q1 = new T.Quaternion().setFromEuler(new T.Euler(LEAN, Math.PI, 0)), s1 = SC / EW * box.scale.x;
+  const { position: slot, quaternion: lie } = (envs.get(l.id) || [...envs.values()][0]).g, up = box.localToWorld(slot.clone().add(V(0, 3.1, .1))), dn = box.localToWorld(slot.clone()), q1 = lie.clone().multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI)), s1 = SC / EW * box.scale.x;
   scene.attach(env); snd.play('paper');
   await tween(.75, t => { env.position.lerpVectors(p0, up, t); env.quaternion.slerpQuaternions(q0, q1, t); env.scale.setScalar(lerp(s0.x, s1, t)); });
   setTimeout(() => snd.play('stamp'), RM ? 0 : 230); await tween(.32, t => env.position.lerpVectors(up, dn, t), inn);
-  hand.attach(env); hand.visible = false; syncBox(0, null, true); await wait(.35); await setLid(0);
+  hand.attach(env); hand.visible = false; settle(); await wait(.35); await setLid(0);
   newLetter();
   $('keptMsg').textContent = 'Kept in your account until you burn it. Nobody will be sent this letter.';
   say($('keptMsg').textContent); setStage('kept'); $('again').focus({ preventScroll: true }); count();
 }
 async function toDesk() {
-  if (!['kept', 'box'].includes(S) || burning) return; const lidUp = S === 'box'; setStage('busy'); envs.forEach(e => { if (e.up) { e.up = false; } });
-  if (lidUp) { syncBox(-1); await wait(.25); await setLid(0); }
+  if (!['kept', 'box'].includes(S) || burning) return; const lidUp = S === 'box'; setStage('busy');
+  if (lidUp) { B.up = false; await wait(.34); await setLid(0); }
   move(box.position, { x: pose.home }, .8); await wait(.2);
   await raise(false); setStage('write'); hintLock = 0; status(); focusTa(); await rollIn(); dateFirst(); if (!text) autoType('', 34);
 }
 
-/* ------------------------------------------------------------------ inside the box */
-const SC = 3.8, LEAN = -.13, SLOTS = 11, envs = new Map(); let sel = 0, held = '';
-const slotPos = i => V(0, SC / 4 + .17, BD / 2 - .5 - i * .34);
-const burnU = { value: 0 };
+/* ------------------------------------------------------------------ inside the box
+   The envelopes stand one behind another, the newest in front. A hand goes along
+   their tops: the ones it has passed tip forward, the rest lean back, and the one
+   it is at is held up over the box, where it hides none of the others. */
+const SC = 3.8, TALL = SC * EH / EW, FLOOR = .17, FRONT = 1.72, DEPTH = 3.6, LEAN = -.13, TIP = .2, UPZ = 1.1, UPS = 1.12;
+const SLOTS = TOUCH ? 18 : 24; // how many envelopes fit. With more letters, these are the ones around the hand
+const envs = new Map(), spare = []; let sel = 0, held = '', slid = false;
+const B = { list: [], at: 0, to: 0, by: '', up: false, y: 4, from: 0, till: 0 }; // at: where the hand is, counted in letters. to: where it is going. by: a finger, or the run after a flick
+const soften = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const gap = () => DEPTH / clamp(B.list.length - 1, 10, SLOTS - 1); // a few letters stand loosely, many stand close
+const ahead = () => B.list.length > SLOTS ? clamp(B.at / (B.list.length - 1), 0, 1) * (SLOTS - 1) : B.at; // envelopes standing in front of the hand
+const depthOf = i => FRONT - (ahead() + i - B.at) * gap(); // how deep in the box a letter stands
+/* An envelope is held up where it hides none of the others. It looks the same from
+   the front whichever it is, but it rises and falls at its own depth in the box, so
+   two of them never pass through each other. */
+const eye = z => { const s = box.scale.x, y = (cam.position.y - box.position.y) / s, far = (cam.position.z - box.position.z) / s; return [y, far - z]; }; // the camera's height, and how far off it is from this depth
+function overAll() { // how high that is, at the depth UPZ
+  const last = FRONT - gap() * (clamp(B.list.length, 1, SLOTS) - 1) + Math.sin(LEAN) * TALL, [y, d] = eye(last), half = TALL * UPS / 2, [, near] = eye(UPZ + half * Math.sin(PITCH * .9));
+  return y + (FLOOR + Math.cos(LEAN) * TALL + .06 - y) * near / d + .1 + half * Math.cos(PITCH * .9);
+}
 const boxGeo = flat(envShape, EW, EH), backGeoM = envPaper({ side: T.BackSide, color: '#efe4d0' });
+let blank = null; const blankFace = () => blank ||= tex(envFront('', 0, 768));
 function makeEnv(l) {
-  const g = group(box), m = envPaper({ map: tex(envFront(l.to, l.at, 768)), color: '#e2dfe0', emissiveIntensity: .1 }), u = { value: 0 };
-  m.onBeforeCompile = s => {
-    s.uniforms.uB = u;
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uB;
+  let e = spare.pop();
+  if (!e) {
+    const g = new T.Group(), m = envPaper({ map: blankFace(), color: '#e2dfe0', emissiveIntensity: .1 }), u = { value: 0 };
+    m.onBeforeCompile = s => {
+      s.uniforms.uB = u;
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uB;
       float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
       void main() {`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
+        .replace('#include <map_fragment>', `#include <map_fragment>
       float bn=n2(vMapUv*vec2(9.,5.))*.5+n2(vMapUv*vec2(26.,14.))*.22+vMapUv.y*.5, th=uB*1.32-.06, on=step(.001,uB);
       if(on>.5&&bn<th) discard; diffuseColor.rgb*=mix(1.,smoothstep(th,th+.16,bn),on);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance=mix(totalEmissiveRadiance,totalEmissiveRadiance*smoothstep(th,th+.16,bn)+vec3(1.6,.5,.08)*(1.-smoothstep(th,th+.045,bn)),on);`);
-  };
-  add(g, boxGeo, m); const b = add(g, boxGeo, backGeoM, 0, 0, -.01); g.scale.setScalar(SC / EW); g.rotation.x = LEAN; g.position.copy(slotPos(SLOTS)); g.position.y -= 1;
-  return { g, m, u, b, l, up: false };
+    };
+    add(g, boxGeo, m); e = { g, m, u, b: add(g, boxGeo, backGeoM, 0, 0, -.01) };
+  }
+  // no two of them stand quite the same, but each always stands the same way
+  let h = 7; for (const c of l.id) h = Math.imul(h, 31) + c.charCodeAt(0) >>> 0; h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d) >>> 0; const r = k => (h >>> k & 63) / 31.5 - 1;
+  box.add(e.g); e.g.visible = true; return Object.assign(e, { l, i: 0, rise: 0, z: null, a: LEAN, v: 0, named: false, x: r(0) * .05, y: r(6) * .1 - .05, roll: r(12) * .012, off: r(18) * .022 });
 }
-const freeEnv = e => { box.remove(e.g); e.m.map.dispose(); e.m.dispose(); };
-function syncBox(pick, hideId, still) { // pick: which letter is lifted out, -1 for none
-  const list = store.list, start = clamp(Math.max(0, pick) - 4, 0, Math.max(0, list.length - SLOTS)), win = list.slice(start, start + SLOTS), ids = new Set(win.map(l => l.id));
-  for (const [id, e] of envs) if (!ids.has(id)) { freeEnv(e); envs.delete(id); }
-  win.forEach((l, i) => {
-    let e = envs.get(l.id); const fresh = !e; if (!e) envs.set(l.id, e = makeEnv(l));
-    e.g.visible = l.id !== hideId; e.i = start + i; const up = start + i === pick && !still, p = slotPos(i), g = e.g;
-    if (up) { p.y += 2.3; p.z += .35; }
-    const s = SC / EW * (up ? 1.12 : 1), rx = up ? -PITCH * .9 : LEAN; e.up = up;
-    if (fresh || still) { g.position.copy(p); g.rotation.x = rx; g.scale.setScalar(s); }
-    else { move(g.position, { x: p.x, y: p.y, z: p.z }, .38, out); move(g.rotation, { x: rx }, .38, out); const s0 = g.scale.x; tween(.38, t => g.scale.setScalar(lerp(s0, s, t)), out); }
-  });
-  wake();
+function putAway(id, burnt) {
+  const e = envs.get(id); if (!e) return; envs.delete(id); box.remove(e.g); if (e.named) { e.m.map.image.width = 0; e.m.map.dispose(); }
+  if (burnt) e.m.dispose(); else { e.m.map = e.m.emissiveMap = blankFace(); spare.push(e); }
+}
+function seat(e) { // standing in its place, held up, or on the way
+  const out = Math.max(e.z - FRONT, FRONT - DEPTH - e.z, 0) / gap(), [y, d] = eye(e.z), far = d / eye(UPZ)[1], k = soften(.3, 1, e.rise), turn = soften(.7, 1, e.rise); // out: in a full box, the ones at the ends go down out of sight
+  e.g.position.set(lerp(e.x, 0, k), lerp(FLOOR + e.y * gap() + Math.cos(e.a) * TALL / 2 - out * .5, y + (B.y - y) * far, e.rise), e.z + Math.sin(e.a) * TALL / 2 * (1 - turn));
+  e.g.rotation.set(lerp(e.a, -PITCH * .9, turn), 0, lerp(e.roll, 0, k)); e.g.scale.setScalar(SC / EW * lerp(1, UPS * far, k));
+}
+function stock(all) { // take out the envelopes that can be seen, and put the others away
+  const first = B.at - ahead(), from = Math.max(0, Math.ceil(first - .99)), till = Math.min(B.list.length, Math.floor(first + SLOTS + .99));
+  if (!all && from === B.from && till === B.till) return; B.from = from; B.till = till;
+  const seen = B.list.slice(from, till), ids = new Set(seen.map(l => l.id)); for (const id of [...envs.keys()]) if (!ids.has(id)) putAway(id);
+  seen.forEach((l, j) => { let e = envs.get(l.id); if (!e) envs.set(l.id, e = makeEnv(l)); e.l = l; e.i = from + j; });
+}
+function lookAlong(dt) { // every frame: the hand moves on, and the envelopes make way for it
+  if (!envs.size && !B.list.length) return false; let busy = false, next = null, near = 1e9;
+  if (B.by !== 'finger' && B.at !== B.to) {
+    const d = B.to - B.at; if (!B.by && Math.abs(d) > 16) B.at = B.to - Math.sign(d) * 16; // no need to pass a hundred letters one by one
+    B.at = follow(B.at, B.to, dt, B.by && Math.abs(d) > .5 ? 3.1 : 15, 1e4); if (B.by) choose(Math.round(B.at)); if (B.at === B.to) B.by = ''; busy = true;
+  }
+  stock(); const y = overAll(); if (B.y !== y) { B.y = follow(B.y, y, dt, 9, 30); busy = true; }
+  for (const e of envs.values()) {
+    const o = e.i - B.at, up = B.up && e.i === sel ? 1 : 0, a = (o < -.5 ? TIP : LEAN) + e.off, z = depthOf(e.i); if (e.z === null) { e.z = z; e.a = a; }
+    if (e.rise !== up || e.z !== z || e.a !== a) {
+      busy = true; e.rise = follow(e.rise, up, dt, 14, 9); e.z = follow(e.z, z, dt, 20, 1e3);
+      for (let t = Math.min(dt, .05), h; t > 0 && !RM; t -= h) { h = Math.min(t, .012); e.v += ((a - e.a) * 560 - e.v * 24) * h; e.a += e.v * h; } // it swings a little as it tips
+      if (RM || Math.abs(a - e.a) < .0006 && Math.abs(e.v) < .02) { e.a = a; e.v = 0; }
+    }
+    seat(e); const d = up ? -1 : Math.abs(o); if (!e.named && d < near && (up ? e.rise > .3 || RM : B.up && B.at === B.to)) { near = d; next = e; }
+  }
+  if (next) { next.named = true; next.m.map = next.m.emissiveMap = tex(envFront(next.l.to, next.l.at, 768)); busy = true; } // names are written one a frame, the nearest first
+  return busy;
+}
+function settle(hide) { // the box as it is before anyone looks through it. hide: a letter still on its way in
+  B.list = store.list; B.at = B.to = sel = 0; B.by = held = ''; B.up = false; B.y = overAll(); stock(true);
+  for (const e of envs.values()) { e.rise = e.v = 0; e.a = LEAN + e.off; e.z = depthOf(e.i); e.g.visible = e.l.id !== hide; seat(e); } wake();
 }
 const nameOf = l => l.to ? 'To ' + l.to : 'To no one in particular';
 function boxText() {
-  const list = store.list, l = list[sel], some = !!l;
+  const n = B.list.length, l = B.list[sel], some = !!l;
   $('who').textContent = some ? `${nameOf(l)}, ${longDate(l.at)}` : 'Nothing in here yet.';
-  $('where').textContent = some ? `Letter ${sel + 1} of ${list.length}. Kept in your account until you burn it.` : 'Letters you seal will be kept in this box.';
-  $('prev').hidden = $('next').hidden = list.length < 2; $('open').hidden = !some; $('prev').disabled = sel <= 0; $('next').disabled = sel >= list.length - 1;
+  $('where').textContent = some ? `Letter ${sel + 1} of ${n}. ${n > 1 && !slid ? TOUCH ? 'Slide to look, tap to open.' : 'Slide along the envelopes, click to open.' : 'Kept in your account until you burn it.'}` : 'Letters you seal will be kept in this box.';
+  $('prev').hidden = $('next').hidden = n < 2; $('open').hidden = !some; $('prev').disabled = sel <= 0; $('next').disabled = sel >= n - 1;
 }
-const pick = i => { const n = store.list.length; if (!n) { sel = 0; syncBox(-1); boxText(); return; } const to = clamp(i, 0, n - 1); if (to !== sel) snd.play('paper'); sel = to; held = store.list[sel].id; syncBox(sel); boxText(); say($('who').textContent); };
+function choose(i) { // the envelope the hand is at
+  if (!B.list.length || (i = clamp(i, 0, B.list.length - 1)) === sel) return; sel = i; held = B.list[i].id; boxText();
+  const now = performance.now(); if (now - (choose.at || 0) > 34) { choose.at = now; snd.play('flick'); }
+  clearTimeout(choose.t); choose.t = setTimeout(() => { if (S === 'box') say($('who').textContent); }, 350); // read out once the hand rests
+}
+const reach = i => { if (!B.list.length) return; B.by = ''; choose(i); B.to = sel; wake(); };
+function relist() { // the letters changed: one was burned, or came in from another device
+  B.list = store.list; const n = B.list.length, i = B.list.findIndex(l => l.id === held), to = i < 0 ? clamp(sel, 0, Math.max(0, n - 1)) : i, d = to - sel;
+  sel = to; held = B.list[sel]?.id || ''; B.at = clamp(B.at + d, 0, Math.max(0, n - 1)); B.to = clamp(B.to + d, 0, Math.max(0, n - 1)); if (grip) grip.at += d; stock(true); boxText(); wake();
+}
 async function openBox() {
-  if (S !== 'write' && S !== 'kept') return; const from = S; flush(); const news = store.load('letters').catch(() => {}); ta.blur(); setStage('busy'); sel = 0; syncBox(-1, null, true);
+  if (S !== 'write' && S !== 'kept') return; const from = S; flush(); const news = store.load('letters').catch(() => {}); ta.blur(); setStage('busy'); settle();
   if (from === 'write') { pullOut(); await wait(.3); raise(true); await wait(.15); await boxStage(); }
-  await setLid(LIDOPEN); await Promise.race([news, new Promise(r => setTimeout(r, 700))]); setStage('box'); pick(0); ($('open').hidden ? $('leave') : $('open')).focus({ preventScroll: true });
+  await setLid(LIDOPEN); await Promise.race([news, new Promise(r => setTimeout(r, 700))]); setStage('box'); relist(); B.up = true; snd.play('paper'); say($('who').textContent); ($('open').hidden ? $('leave') : $('open')).focus({ preventScroll: true });
 }
 const count = () => { if (S === 'write') status(); };
-store.listeners.push(() => { count(); if (S === 'box' && !burning) { const i = store.list.findIndex(l => l.id === held); sel = i < 0 ? clamp(sel, 0, Math.max(0, store.list.length - 1)) : i; held = store.list[sel]?.id; syncBox(store.list.length ? sel : -1); boxText(); } });
+store.listeners.push(() => { count(); if (S === 'box' && !burning) relist(); });
 
 /* reading */
 const sheets = l => { // the letter's rows, cut into pages
@@ -935,7 +994,7 @@ const sheets = l => { // the letter's rows, cut into pages
 };
 const reader = $('reader'); let reading = null, burning = false, sight = null;
 function read() {
-  const l = store.list[sel]; if (!l || S !== 'box' || burning) return; reading = l; snd.play('paper');
+  const l = B.list[sel]; if (!l || S !== 'box' || burning) return; reach(sel); reading = l; snd.play('paper');
   const all = sheets(l), P = $('pages'), q = TOUCH ? .75 : 1; P.replaceChildren(); if (sight) sight.disconnect();
   // only the pages near the screen are drawn, so a long letter does not fill the memory of a phone
   sight = new IntersectionObserver(es => es.forEach(({ target: c, isIntersecting: on }) => {
@@ -953,8 +1012,7 @@ async function burnIt() {
   catch (e) { lockBurn(false); $('rTitle').textContent = noLine(e) ? 'No connection, so the letter is still in the box. Try again.' : 'It couldn’t be burned, so the letter is still in the box. Try again.'; $('yesBurn').focus(); return; }
   const e = envs.get(l.id); reader.close(); setStage('busy');
   if (e) { snd.play('burn'); e.b.visible = false; e.g.children[0].material.side = T.DoubleSide; await tween(2.1, t => { e.u.value = Math.max(.002, t); }, t => t); e.g.visible = false; }
-  lockBurn(false); setStage('box'); if (e) { freeEnv(e); envs.delete(l.id); }
-  pick(Math.min(sel, store.list.length - 1)); say('The letter is gone.');
+  lockBurn(false); setStage('box'); putAway(l.id, true); relist(); say('The letter is gone.');
   ($('open').hidden ? $('leave') : $('open')).focus({ preventScroll: true });
 }
 
@@ -1015,7 +1073,7 @@ addEventListener('keydown', e => {
   if (e.defaultPrevented) return;
   if (S === 'box' && !reader.open) {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (d) { e.preventDefault(); pick(sel + d); } else if (e.key === 'Home') pick(0); else if (e.key === 'End') pick(1e9); else if (e.key === 'Escape') toDesk();
+    if (d) { e.preventDefault(); nudge(d); } else if (e.key === 'Home') nudge(-1e9); else if (e.key === 'End') nudge(1e9); else if (e.key === 'Escape') toDesk();
     return;
   }
   if (S !== 'write' || inField()) return;
@@ -1045,27 +1103,81 @@ const at = e => { const r = gl.getBoundingClientRect(); return { x: e.clientX - 
 const hits = (e, obj) => { const p = at(e); ndc.set(p.x / W * 2 - 1, 1 - p.y / H * 2); ray.setFromCamera(ndc, cam); return ray.intersectObject(obj, true); };
 const keyAt = e => { const o = hits(e, base)[0]?.object; return o && (o.userData.key || o.parent.userData.key); };
 let drag = null, pull = null;
+
+/* Looking through the box. The cursor holds up the envelope it points at as it goes
+   along the tops, and the wheel goes one by one. A finger slides them past, from
+   anywhere, or flicks them on. */
+let grip = null, mouse = null, stay = null; const swept = { on: false, rest: 0, x: 0, y: 0, t: 0, since: 0 }; // rest: the envelope the cursor last stopped at, not just passed
+const envAt = e => { const h = hits(e, box)[0]; if (h) for (const x of envs.values()) if (x.g === h.object.parent) return x; return null; };
+const nudge = d => { stay = mouse; reach(sel + d); }; // until the cursor really moves, it leaves the envelope alone
+function under(e) { // the letter under the cursor, counted along the tops, or null when it is not over them
+  const p = at(e), n = B.list.length, s = box.scale.x; if (!n) return null; ndc.set(p.x / W * 2 - 1, 1 - p.y / H * 2); ray.setFromCamera(ndc, cam);
+  const { origin: o, direction: d } = ray.ray, t = (box.position.y + (FLOOR + TALL) * s - o.y) / d.y, x = (o.x + d.x * t - box.position.x) / s, z = (o.z + d.z * t - box.position.z) / s, deep = gap() * (Math.min(n, SLOTS) - 1);
+  return Math.abs(x) > SC / 2 + .15 || z > FRONT + 1.3 || z < FRONT - deep - .5 ? null : deep ? clamp((FRONT - z) / deep, 0, 1) * (n - 1) : 0;
+}
+function hover(e, gone) {
+  const now = e.timeStamp, i = gone ? null : under(e); mouse = { x: e.clientX, y: e.clientY };
+  if (stay && Math.hypot(mouse.x - stay.x, mouse.y - stay.y) < 14) return; stay = null;
+  if (i !== null && !swept.on) Object.assign(swept, mouse, { on: true, rest: sel, t: now, since: now });
+  const steps = e.getCoalescedEvents?.() || []; // a slow computer hears of several movements at once, each with its own time. Without them, a long way in a short time is no rest either
+  if (swept.on) for (const { clientX: x, clientY: y, timeStamp: t } of steps.length ? steps : [e]) {
+    const far = Math.hypot(x - swept.x, y - swept.y); if (t - Math.max(swept.t, swept.since) - (steps.length ? 0 : far) > 160) swept.rest = sel;
+    if (far > 10) Object.assign(swept, { x, y, t });
+  }
+  if (i === null) { // on its way to a button, or to the envelope itself, the cursor passes over others. The one it rested on is the one that is wanted
+    if (swept.on) reach(swept.rest); swept.on = false; return;
+  }
+  if (Math.abs(i - sel) >= .6) { slid = true; swept.since = now; reach(Math.round(i)); }
+}
+const stride = () => clamp(700 / B.list.length, 18, 36); // how far a finger goes from one envelope to the next
+function slide(e) {
+  const g = grip, now = e.timeStamp, dx = e.clientX - g.x, dy = e.clientY - g.y;
+  if (!g.axis) { if (Math.hypot(dx, dy) < 8) return; g.axis = Math.abs(dx) > Math.abs(dy) ? 'clientX' : 'clientY'; g.x = e.clientX; g.y = e.clientY; g.trail = [[now, e[g.axis]]]; B.by = 'finger'; slid = true; return; }
+  g.trail.push([now, e[g.axis]]); while (g.trail.length > 2 && now - g.trail[0][0] > 90) g.trail.shift();
+  const n = B.list.length - 1, to = g.at - (g.axis === 'clientX' ? dx : dy) / stride(); // up is deeper into the box, and to the left is on to the next
+  B.at = B.to = to < 0 ? Math.max(-.4, to * .3) : to > n ? n + Math.min(.4, (to - n) * .3) : to; choose(Math.round(B.at)); wake();
+}
+function letGo(e, lost) {
+  const g = grip; if (!g || e.pointerId !== g.id) return; grip = null; gl.style.cursor = ''; if (S !== 'box') return;
+  if (g.axis) { // it runs on as fast as the finger went, and stops at an envelope
+    const [t0, p0] = g.trail[0], [t1, p1] = g.trail[g.trail.length - 1], v = lost || e.timeStamp - t1 > 70 || t1 === t0 ? 0 : clamp((p0 - p1) / (t1 - t0) * 1000, -3500, 3500) / stride(), to = clamp(Math.round(B.at + v * .32), 0, B.list.length - 1);
+    if (Math.abs(to - B.at) > 1) { B.to = to; B.by = 'flick'; wake(); } else reach(to);
+  } else if (g.ran || lost) reach(Math.round(B.at)); else if (!g.moved) { const x = envAt(e); if (x && x.i !== sel && !g.tops) nudge(x.i - sel); else if (x || g.tops) read(); }
+}
+let spun = 0, spin = 0;
+stage.addEventListener('wheel', e => {
+  if (S !== 'box' || e.ctrlKey || !B.list.length) return; e.preventDefault(); const now = performance.now(), d = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode ? 33 : 1);
+  if (now - spun > 180) spin = sel; spun = now; stay = mouse = { x: e.clientX, y: e.clientY }; slid = true;
+  spin = clamp(spin + (Math.abs(d) < 50 ? d / 55 : Math.sign(d) * Math.max(1, Math.round(Math.abs(d) / 100))), 0, B.list.length - 1); if (Math.round(spin) !== sel) reach(Math.round(spin)); // a notch is one envelope, and a trackpad goes as far as the fingers do
+}, { passive: false });
 gl.addEventListener('pointerdown', e => {
   snd.wake();
   if (S === 'write') {
     const k = keyAt(e); if (k) { e.preventDefault(); pull = null; userType(k.id); focusTa(); return; }
     if (!TOUCH) e.preventDefault(); pull = { y: e.clientY, moved: false }; focusTa(); status();
   } else if (S === 'insert' && hits(e, letter).length) { drag = { y: e.clientY, y0: letter.position.y, u: 2 * HD * Math.tan(cam.fov * Math.PI / 360) / H / hand.scale.x }; gl.setPointerCapture(e.pointerId); gl.style.cursor = 'grabbing'; }
-  else if (S === 'box') { const h = hits(e, box)[0]; if (h) for (const x of envs.values()) if (x.g === h.object.parent) { x.i === sel ? read() : pick(x.i); break; } }
+  else if (S === 'box' && !grip && !e.button) { // one finger at a time. A touch also stops the ones still running
+    const ran = B.by === 'flick' && Math.abs(B.to - B.at) > .6; if (ran) { B.by = 'finger'; B.to = B.at; }
+    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, at: B.by ? B.at : sel, ran, axis: '', tops: e.pointerType !== 'touch' && under(e) !== null }; gl.setPointerCapture(e.pointerId);
+  }
 });
 gl.addEventListener('pointermove', e => {
+  if (S === 'box' && e.pointerType !== 'touch' && (!grip || grip.tops)) { if (grip && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) > 6) grip.moved = true; hover(e); gl.style.cursor = under(e) !== null || envAt(e) ? 'pointer' : ''; return; }
+  if (grip) { if (S === 'box' && e.pointerId === grip.id) { slide(e); gl.style.cursor = 'grabbing'; } return; }
   if (pull) { const d = e.clientY - pull.y; if (pull.moved || Math.abs(d) > 8) { roll((e.clientY - (pull.last ?? pull.y)) * PX); pull.moved = true; pull.last = e.clientY; } return; }
   if (drag) { letter.position.y = clamp(drag.y0 - (e.clientY - drag.y) * drag.u, ENVY - .1, LETTERY + .6); wake(); return; }
-  if (e.pointerType === 'mouse') gl.style.cursor = S === 'write' ? (keyAt(e) ? 'pointer' : 'text') : S === 'insert' ? (hits(e, letter).length ? 'grab' : '') : S === 'box' ? (hits(e, box).some(h => [...envs.values()].some(x => x.g === h.object.parent)) ? 'pointer' : '') : '';
+  if (e.pointerType === 'mouse') gl.style.cursor = S === 'write' ? (keyAt(e) ? 'pointer' : 'text') : S === 'insert' ? (hits(e, letter).length ? 'grab' : '') : '';
 });
 const drop = () => { if (!drag) return; drag = null; gl.style.cursor = ''; if (letter.position.y < 1.5) insert(); else move(letter.position, { y: LETTERY }, .35, out); };
-gl.addEventListener('pointerup', drop); gl.addEventListener('pointercancel', () => { pull = null; drop(); });
+gl.addEventListener('pointerup', e => { drop(); letGo(e); }); gl.addEventListener('pointercancel', e => { pull = null; drop(); letGo(e, true); });
+const off = e => { if (S === 'box' && !grip && e.pointerType !== 'touch') hover(e, true); }; // the cursor went to a button, or out of the window
+stage.addEventListener('pointermove', e => { if (e.target !== gl) off(e); }); gl.addEventListener('pointerleave', e => { if (!stage.contains(e.relatedTarget)) off(e); });
 gl.addEventListener('click', () => { if (S === 'write' && pull && !pull.moved) { ta.focus({ preventScroll: true }); status(); } pull = null; });
 gl.addEventListener('wheel', e => { if (S === 'write') { e.preventDefault(); roll(-e.deltaY * (e.deltaMode ? lh : PX)); } }, { passive: false });
 ta.addEventListener('blur', () => { if (S === 'write') status(); });
 
 const on = (id, f) => $(id).addEventListener('click', f);
-on('fold', foldUp); on('slide', insert); on('look', openBox); on('again', toDesk); on('leave', toDesk); on('open', read); on('prev', () => pick(sel - 1)); on('next', () => pick(sel + 1));
+on('fold', foldUp); on('slide', insert); on('look', openBox); on('again', toDesk); on('leave', toDesk); on('open', read); on('prev', () => nudge(-1)); on('next', () => nudge(1));
 on('boxBtn', () => { if (S === 'write' || S === 'kept') openBox(); });
 document.querySelectorAll('.back').forEach(b => b.addEventListener('click', keepWriting));
 $('addr').addEventListener('submit', e => { e.preventDefault(); fileIt(); });

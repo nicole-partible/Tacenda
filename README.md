@@ -27,6 +27,8 @@ As it comes, the page keeps accounts and letters in this site's own Firebase pro
 | Put the letter away | The small "Put in an envelope" button |
 | Reach the buttons without a mouse | Shift + Tab |
 | Open the box while a letter is in progress | Esc |
+| Look through the box | Move the cursor along the tops of the envelopes, or scroll to go one by one. On a phone or tablet, slide a finger over them, or flick to go faster. The buttons and the arrow keys work too |
+| Open a letter | Click or tap the envelope that is held up |
 | Log out | "Log out" at the top of the box. On a computer it is also next to the box button while the sheet is empty |
 | Download a letter | "Download .txt" or "Download PDF", right after it goes in the box or when you open it later. The PDF looks like the typed sheet |
 
