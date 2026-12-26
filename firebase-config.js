@@ -8,6 +8,10 @@
 // A project id that starts with "demo-" is for practice: it only works on
 // your own computer, with Firebase's emulators running.
 const firebaseConfig = {
-  apiKey: "demo",
-  projectId: "demo-tacenda"
+  apiKey: "AIzaSyCNdt20pu1nGJdzvK50cKNqg9IchmwIbEM",
+  authDomain: "tacenda-unsaid.firebaseapp.com",
+  projectId: "tacenda-unsaid",
+  storageBucket: "tacenda-unsaid.firebasestorage.app",
+  messagingSenderId: "349979876640",
+  appId: "1:349979876640:web:1636829c1464f319a54b45"
 };

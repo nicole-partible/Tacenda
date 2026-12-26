@@ -6,6 +6,8 @@ Unsaid letters, written on a typewriter. One clean sheet of paper in an old navy
 
 Host the folder on any static host, such as GitHub Pages. To open it on your own computer, serve the folder with any small web server, for example `python -m http.server 8000`, and go to `http://localhost:8000`. It needs an internet connection.
 
+As it comes, the page keeps accounts and letters in this site's own Firebase project, also when you open it on your own computer. To host your own copy, make your own project first, as described in [Set up Firebase](#set-up-firebase).
+
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole page |
@@ -75,7 +77,16 @@ The free plan is enough and needs no card. You need a Google account and [Node.j
 
 ## Practice without a real project
 
-While the project id in `firebase-config.js` starts with `demo-`, the page uses Firebase's emulators on your own computer, and only when opened from `localhost`. They need Java 25 or newer. Accounts and letters made this way are gone once the emulators stop.
+To try changes without touching real accounts, put this block in `firebase-config.js` while you work, and leave it out of your commits.
+
+```js
+const firebaseConfig = {
+  apiKey: "demo",
+  projectId: "demo-tacenda"
+};
+```
+
+While the project id starts with `demo-`, the page uses Firebase's emulators on your own computer, and only when opened from `localhost`. They need Java 25 or newer. Accounts and letters made this way are gone once the emulators stop.
 
 ```
 npx -y firebase-tools@latest emulators:start --project demo-tacenda
