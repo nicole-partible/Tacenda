@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// Who may read and write what. A person who is logged in can reach the
+// letters under their own id and nothing else. Everything not named here is
+// refused.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function mine(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Letters in the unsaid box. Once sealed, the words cannot be changed,
+    // only burned.
+    match /users/{uid}/letters/{id} {
+      allow read, delete: if mine(uid);
+      allow create: if mine(uid) && letter(request.resource.data);
+      allow update: if mine(uid) && letter(request.resource.data)
+        && request.resource.data.text == resource.data.text;
+    }
+
+    // Letters still in the typewriter.
+    match /users/{uid}/drafts/{id} {
+      allow read, delete: if mine(uid);
+      allow create, update: if mine(uid) && draft(request.resource.data);
+    }
+
+    function letter(d) {
+      return d.keys().hasOnly(['to', 'text', 'at'])
+        && d.to is string && d.to.size() <= 40
+        && d.text is string && d.text.size() > 0 && d.text.size() <= 40000
+        && d.at is number;
+    }
+
+    function draft(d) {
+      return d.keys().hasOnly(['text', 'dateLine', 'startedAt', 'stoppedAt', 'savedAt'])
+        && d.text is string && d.text.size() > 0 && d.text.size() <= 40000
+        && d.dateLine is string && d.dateLine.size() <= 100
+        && d.startedAt is number && d.get('stoppedAt', 0) is number
+        && d.savedAt is number;
+    }
+  }
+}
